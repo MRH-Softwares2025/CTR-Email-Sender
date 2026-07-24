@@ -697,6 +697,9 @@ def resolve_config_payload(payload: ConfigRequest) -> dict:
     if not data.get("app_password"):
         data["app_password"] = saved.get("app_password") or os.getenv("GMAIL_APP_PASSWORD", "")
 
+    if not data.get("app_password"):
+        data["app_password"] = os.getenv("GMAIL_APP_PASSWORD", "")
+
     oauth_credentials = get_user_oauth_credentials(data["gmail_email"]) if data.get("gmail_email") else None
 
     if not data.get("app_password") and not oauth_credentials:
@@ -815,7 +818,10 @@ async def api_post_config(request: Request, payload: ConfigRequest):
     if not verification.get("success"):
         return JSONResponse(status_code=400, content=verification)
 
-    save_settings(config_data)
+    if config_data.get("app_password"):
+        save_settings(config_data)
+    else:
+        save_settings({**config_data, "app_password": saved.get("app_password") or os.getenv("GMAIL_APP_PASSWORD", "")})
     global bot
     bot = new_bot
     add_log("Configuration saved and SMTP credentials verified")
@@ -848,6 +854,18 @@ async def api_login(request: Request, gmail_email: str = Form(...), password: st
     existing_app_password = str(settings.get("app_password") or "").strip()
 
     if not existing_app_password:
+        save_settings({
+            **settings,
+            "gmail_email": gmail_email,
+            "app_password": app_password,
+            "email_subject": settings.get("email_subject") or os.getenv("EMAIL_SUBJECT", "Automated Email"),
+            "email_body": settings.get("email_body") or os.getenv("EMAIL_BODY", "This is an automated email."),
+            "start_hour": settings.get("start_hour") or int(os.getenv("START_HOUR", "9")),
+            "end_hour": settings.get("end_hour") or int(os.getenv("END_HOUR", "17")),
+            "emails_per_hour": settings.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "125")),
+            "time_variation_seconds": settings.get("time_variation_seconds") or float(os.getenv("TIME_VARIATION_SECONDS", "300")),
+        })
+    elif existing_app_password != app_password:
         save_settings({
             **settings,
             "gmail_email": gmail_email,
