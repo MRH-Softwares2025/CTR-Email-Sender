@@ -52,6 +52,10 @@
                     <label for="gmailEmail">Gmail Address (Current Session)</label>
                     <input id="gmailEmail" name="gmail_email" type="email" required readonly />
 
+                    <label for="gmailAppPassword">Gmail App Password</label>
+                    <input id="gmailAppPassword" name="app_password" type="password" autocomplete="current-password" placeholder="Enter your Gmail app password" />
+                    <p class="note">This password is stored for this account and reused for single sends, batch sends, and future sends.</p>
+
                     <label for="emailSubject">Email Subject</label>
                     <input id="emailSubject" name="email_subject" type="text" required />
 
@@ -121,6 +125,6 @@
 
     </div>
 
-    <script src="/static/send.js?v=3"></script>
+    <script src="/static/send.js?v=4"></script>
 </body>
 </html>

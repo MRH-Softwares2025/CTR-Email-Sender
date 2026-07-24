@@ -116,6 +116,7 @@ function updateSubscriptionUI(data) {
 
 function updateSettingsUI(data) {
     document.getElementById("gmailEmail").value = data.gmail_email || "";
+    document.getElementById("gmailAppPassword").value = "";
     document.getElementById("emailSubject").value = data.email_subject || "";
     document.getElementById("emailBody").value = data.email_body || "";
     document.getElementById("startHour").value = data.start_hour ?? 0;
@@ -162,6 +163,7 @@ settingsForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const payload = {
         gmail_email: document.getElementById("gmailEmail").value,
+        app_password: document.getElementById("gmailAppPassword").value,
         email_subject: document.getElementById("emailSubject").value,
         email_body: document.getElementById("emailBody").value,
         start_hour: parseInt(document.getElementById("startHour").value, 10),
@@ -177,6 +179,11 @@ settingsForm.addEventListener("submit", async (event) => {
 });
 
 sendSingleButton.addEventListener("click", async () => {
+    const appPassword = document.getElementById("gmailAppPassword").value.trim();
+    if (!appPassword) {
+        showMessage(controlMessage, "Enter your Gmail app password in the Email Configuration section and click Save Settings first.", false);
+        return;
+    }
     try {
         const result = await apiPost("/api/send/single");
         showMessage(controlMessage, result.message || "Sent single email.", result.success !== false);
@@ -187,6 +194,11 @@ sendSingleButton.addEventListener("click", async () => {
 });
 
 sendBatchButton.addEventListener("click", async () => {
+    const appPassword = document.getElementById("gmailAppPassword").value.trim();
+    if (!appPassword) {
+        showMessage(controlMessage, "Enter your Gmail app password in the Email Configuration section and click Save Settings first.", false);
+        return;
+    }
     const count = parseInt(batchCount.value, 10);
     if (!count || count <= 0) {
         showMessage(controlMessage, "Batch count must be a number greater than 0.", false);
