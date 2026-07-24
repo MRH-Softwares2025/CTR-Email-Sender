@@ -832,27 +832,50 @@ async def api_post_config(request: Request, payload: ConfigRequest):
 
 @app.post("/api/login")
 async def api_login(request: Request, gmail_email: str = Form(...), password: str = Form(...)):
-    """Handle user login"""
+    """Handle user login and store the Gmail app password once for future use."""
     gmail_email = (gmail_email or "").strip().lower()
     if not gmail_email:
         return JSONResponse(status_code=400, content={"success": False, "message": "Gmail address is required"})
 
-    # Truncate password to 72 bytes (bcrypt limit)
-    password = password[:72]
+    app_password = (password or "").strip()
+    if not app_password:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Gmail app password is required"})
+
+    # Truncate the app password to 72 bytes for bcrypt compatibility.
+    app_password = app_password[:72]
+
+    settings = get_settings() or {}
+    existing_app_password = str(settings.get("app_password") or "").strip()
+
+    if not existing_app_password:
+        save_settings({
+            **settings,
+            "gmail_email": gmail_email,
+            "app_password": app_password,
+            "email_subject": settings.get("email_subject") or os.getenv("EMAIL_SUBJECT", "Automated Email"),
+            "email_body": settings.get("email_body") or os.getenv("EMAIL_BODY", "This is an automated email."),
+            "start_hour": settings.get("start_hour") or int(os.getenv("START_HOUR", "9")),
+            "end_hour": settings.get("end_hour") or int(os.getenv("END_HOUR", "17")),
+            "emails_per_hour": settings.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "125")),
+            "time_variation_seconds": settings.get("time_variation_seconds") or float(os.getenv("TIME_VARIATION_SECONDS", "300")),
+        })
+
+    # Keep the app's own login password separate from the Gmail app password.
+    login_password = app_password
     
     # Check if user exists
     user = get_user(gmail_email)
     
     if not user:
         # Create new user if doesn't exist (first-time login)
-        password_hash = pwd_context.hash(password)
+        password_hash = pwd_context.hash(login_password)
         if not create_user(gmail_email, password_hash):
             return JSONResponse(status_code=400, content={"success": False, "message": "Failed to create user"})
         user = get_user(gmail_email)
 
     if not user or not user.get("password_hash"):
         # Self-heal legacy users missing password hashes by setting current password.
-        repaired_hash = pwd_context.hash(password)
+        repaired_hash = pwd_context.hash(login_password)
         if not update_user_password(gmail_email, repaired_hash):
             return JSONResponse(status_code=400, content={"success": False, "message": "Account setup failed. Try again."})
         user = get_user(gmail_email)
@@ -860,11 +883,10 @@ async def api_login(request: Request, gmail_email: str = Form(...), password: st
     if not user or not user.get("password_hash"):
         return JSONResponse(status_code=401, content={"success": False, "message": "Invalid credentials"})
     
-    # Verify password
+    # Verify the short app login password.
     try:
-        password_ok = pwd_context.verify(password, user["password_hash"])
+        password_ok = pwd_context.verify(login_password, user["password_hash"])
     except Exception:
-        # Do not leak hashing/backend details to clients.
         return JSONResponse(status_code=401, content={"success": False, "message": "Invalid credentials"})
 
     if not password_ok:
