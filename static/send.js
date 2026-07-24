@@ -26,13 +26,37 @@ const notificationDropdown = document.getElementById("notificationDropdown");
 const notificationList = document.getElementById("notificationList");
 const dismissAllNotifications = document.getElementById("dismissAllNotifications");
 
-async function apiGet(path) {
-    const response = await fetch(path);
-    const result = await response.json();
-    if (!response.ok) {
-        return { success: false, message: result.detail || result.message || "Request failed." };
+async function readJsonResponse(response, fallbackMessage = "Request failed.") {
+    const contentType = response.headers.get("content-type") || "";
+    const rawText = await response.text();
+
+    if (!rawText) {
+        return { success: false, message: fallbackMessage };
     }
-    return result;
+
+    try {
+        const result = contentType.includes("application/json") ? JSON.parse(rawText) : null;
+        if (result) {
+            return {
+                ...result,
+                success: response.ok ? result.success !== false : false,
+                message: result.message || result.detail || fallbackMessage,
+            };
+        }
+    } catch (error) {
+        // Fall through to plain-text handling below.
+    }
+
+    const textMessage = rawText.trim();
+    return {
+        success: false,
+        message: textMessage || fallbackMessage,
+    };
+}
+
+async function apiGet(path) {
+    const response = await fetch(path, { credentials: "same-origin" });
+    return readJsonResponse(response, "Request failed.");
 }
 
 async function apiPost(path, body = {}) {
@@ -40,12 +64,9 @@ async function apiPost(path, body = {}) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        credentials: "same-origin",
     });
-    const result = await response.json();
-    if (!response.ok) {
-        return { success: false, message: result.detail || result.message || "Request failed." };
-    }
-    return result;
+    return readJsonResponse(response, "Request failed.");
 }
 
 function setActionState(enabled) {
@@ -117,20 +138,24 @@ function updateLogsUI(logs) {
 }
 
 async function loadPageState() {
-    const subscription = await apiGet("/api/subscription");
-    updateSubscriptionUI(subscription);
+    try {
+        const subscription = await apiGet("/api/subscription");
+        updateSubscriptionUI(subscription);
 
-    const config = await apiGet("/api/config");
-    updateSettingsUI(config);
+        const config = await apiGet("/api/config");
+        updateSettingsUI(config);
 
-    const stats = await apiGet("/api/stats");
-    updateStatsUI(stats);
+        const stats = await apiGet("/api/stats");
+        updateStatsUI(stats);
 
-    const logs = await apiGet("/api/logs");
-    updateLogsUI(logs.logs || []);
+        const logs = await apiGet("/api/logs");
+        updateLogsUI(logs.logs || []);
 
-    // Load notifications
-    loadNotifications();
+        // Load notifications
+        loadNotifications();
+    } catch (error) {
+        showMessage(controlMessage, error.message || "Could not refresh the send page.", false);
+    }
 }
 
 settingsForm.addEventListener("submit", async (event) => {
@@ -152,9 +177,13 @@ settingsForm.addEventListener("submit", async (event) => {
 });
 
 sendSingleButton.addEventListener("click", async () => {
-    const result = await apiPost("/api/send/single");
-    showMessage(controlMessage, result.message || "Sent single email.", result.success !== false);
-    loadPageState();
+    try {
+        const result = await apiPost("/api/send/single");
+        showMessage(controlMessage, result.message || "Sent single email.", result.success !== false);
+        await loadPageState();
+    } catch (error) {
+        showMessage(controlMessage, error.message || "The send request failed.", false);
+    }
 });
 
 sendBatchButton.addEventListener("click", async () => {
@@ -168,16 +197,23 @@ sendBatchButton.addEventListener("click", async () => {
         showMessage(controlMessage, "Batch size is capped at 20 emails per send.", false);
         return;
     }
-    const result = await apiPost("/api/send/batch", { count });
-    showMessage(controlMessage, result.message || "Batch started.", result.success !== false);
-    loadPageState();
+    try {
+        const result = await apiPost("/api/send/batch", { count });
+        showMessage(controlMessage, result.message || "Batch started.", result.success !== false);
+        await loadPageState();
+    } catch (error) {
+        showMessage(controlMessage, error.message || "The batch send request failed.", false);
+    }
 });
 
-
 stopButton.addEventListener("click", async () => {
-    const result = await apiPost("/api/send/stop");
-    showMessage(controlMessage, result.message || "Stopped.", result.success !== false);
-    loadPageState();
+    try {
+        const result = await apiPost("/api/send/stop");
+        showMessage(controlMessage, result.message || "Stopped.", result.success !== false);
+        await loadPageState();
+    } catch (error) {
+        showMessage(controlMessage, error.message || "The stop request failed.", false);
+    }
 });
 
 // Notification functions

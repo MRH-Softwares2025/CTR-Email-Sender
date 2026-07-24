@@ -206,9 +206,11 @@ def get_current_user(request: Request):
 
 
 def require_login(request: Request):
-    """Check if user is logged in, redirect to login if not"""
+    """Check if user is logged in, redirect to login for page routes or return JSON for API routes."""
     user_email = get_current_user(request)
     if not user_email:
+        if request.url.path.startswith("/api/"):
+            raise HTTPException(status_code=401, detail="Authentication required")
         raise HTTPException(status_code=303, headers={"Location": "/login"})
     return user_email
 
@@ -1027,58 +1029,101 @@ def ensure_subscription_or_dev_mode(request: Optional[Request] = None, gmail_ema
 
 @app.post("/api/send/single")
 async def api_send_single(request: Request):
-    user_email = require_login(request)
-    ensure_subscription_or_dev_mode(request=request)
-    bot = get_user_bot_instance(user_email)
-    result = bot.send_email()
-    add_log(result.get("message", "Single send executed"))
-    return result
+    user_email = None
+    try:
+        user_email = require_login(request)
+        ensure_subscription_or_dev_mode(request=request)
+        bot = get_user_bot_instance(user_email)
+        result = bot.send_email()
+        add_log(result.get("message", "Single send executed"))
+        return result
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        detail = str(exc).strip() or "Mail configuration is incomplete."
+        add_log(f"Single send failed for {user_email}: {detail}")
+        return JSONResponse(status_code=400, content={"success": False, "message": f"Send failed: {detail}"})
+    except Exception as exc:
+        detail = str(exc).strip() or "Unexpected error while sending email"
+        add_log(f"Single send failed for {user_email}: {detail}")
+        return JSONResponse(status_code=500, content={"success": False, "message": f"Send failed: {detail}"})
 
 
 @app.post("/api/send/batch")
 async def api_send_batch(request: Request, payload: BatchRequest):
-    user_email = require_login(request)
-    ensure_subscription_or_dev_mode(request=request)
-    if payload.count > 20:
-        return JSONResponse(
-            status_code=400,
-            content={"success": False, "message": "Batch size is capped at 20 emails per send."},
-        )
+    user_email = None
+    try:
+        user_email = require_login(request)
+        ensure_subscription_or_dev_mode(request=request)
+        if payload.count > 20:
+            return JSONResponse(
+                status_code=400,
+                content={"success": False, "message": "Batch size is capped at 20 emails per send."},
+            )
 
-    bot = get_user_bot_instance(user_email)
+        bot = get_user_bot_instance(user_email)
 
-    def batch_target():
-        bot.send_batch(payload.count)
-        add_log(f"Batch send completed ({payload.count})")
+        def batch_target():
+            bot.send_batch(payload.count)
+            add_log(f"Batch send completed ({payload.count})")
 
-    create_bot_thread(batch_target)
-    return {"success": True, "message": "Batch send started.", "requested": payload.count}
+        create_bot_thread(batch_target)
+        return {"success": True, "message": "Batch send started.", "requested": payload.count}
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        detail = str(exc).strip() or "Mail configuration is incomplete."
+        add_log(f"Batch send failed for {user_email}: {detail}")
+        return JSONResponse(status_code=400, content={"success": False, "message": f"Batch send failed: {detail}"})
+    except Exception as exc:
+        detail = str(exc).strip() or "Unexpected error while starting batch send"
+        add_log(f"Batch send failed for {user_email}: {detail}")
+        return JSONResponse(status_code=500, content={"success": False, "message": f"Batch send failed: {detail}"})
 
 
 @app.post("/api/send/continuous")
 async def api_send_continuous(request: Request):
-    user_email = require_login(request)
-    ensure_subscription_or_dev_mode(request=request)
-    bot = get_user_bot_instance(user_email)
+    user_email = None
+    try:
+        user_email = require_login(request)
+        ensure_subscription_or_dev_mode(request=request)
+        bot = get_user_bot_instance(user_email)
 
-    def continuous_target():
-        bot.run_continuous()
-        add_log("Continuous send completed")
+        def continuous_target():
+            bot.run_continuous()
+            add_log("Continuous send completed")
 
-    create_bot_thread(continuous_target)
-    return {"success": True, "message": "Continuous mode started."}
+        create_bot_thread(continuous_target)
+        return {"success": True, "message": "Continuous mode started."}
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        detail = str(exc).strip() or "Mail configuration is incomplete."
+        add_log(f"Continuous send failed for {user_email}: {detail}")
+        return JSONResponse(status_code=400, content={"success": False, "message": f"Continuous send failed: {detail}"})
+    except Exception as exc:
+        detail = str(exc).strip() or "Unexpected error while starting continuous send"
+        add_log(f"Continuous send failed for {user_email}: {detail}")
+        return JSONResponse(status_code=500, content={"success": False, "message": f"Continuous send failed: {detail}"})
 
 
 @app.post("/api/send/stop")
 async def api_send_stop(request: Request):
-    require_login(request)
-    ensure_subscription_or_dev_mode(request=request)
-    global bot
-    if bot is None:
-        return {"success": True, "message": "No active send process."}
-    bot.request_stop()
-    add_log("Stop requested")
-    return {"success": True, "message": "Send process stopped."}
+    try:
+        require_login(request)
+        ensure_subscription_or_dev_mode(request=request)
+        global bot
+        if bot is None:
+            return {"success": True, "message": "No active send process."}
+        bot.request_stop()
+        add_log("Stop requested")
+        return {"success": True, "message": "Send process stopped."}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        detail = str(exc).strip() or "Unexpected error while stopping send"
+        add_log(f"Stop failed: {detail}")
+        return JSONResponse(status_code=500, content={"success": False, "message": f"Stop failed: {detail}"})
 
 
 @app.get("/api/stats")
