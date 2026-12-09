@@ -797,6 +797,7 @@ async def api_get_config(request: Request):
         "time_variation_seconds": float(
             settings.get("time_variation_seconds", defaults["time_variation_seconds"])
         ),
+        "app_password_configured": bool(settings.get("app_password") or os.getenv("GMAIL_APP_PASSWORD")),
         "oauth_connected": oauth_connected,
     }
 
