@@ -151,7 +151,7 @@ if (resendCodeLink) {
         showForgotMessage(resetMessage, "Resending…");
         const result = await sendResetCode(_forgotEmail);
         if (!result.success) {
-            const fallbackMessage = "We could not resend the code right now. Please contact support at listmeapp.rapture@gmail.com or 0707612865.";
+            const fallbackMessage = "We could not resend the code right now. Please contact support at batches254@gmail.com.";
             showForgotMessage(resetMessage, result.message ? `${result.message}\n${fallbackMessage}` : fallbackMessage, false);
         } else {
             showForgotMessage(resetMessage, result.message, true);
