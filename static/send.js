@@ -140,7 +140,6 @@ function updateSettingsUI(data) {
     document.getElementById("emailBody").value = data.email_body || "";
     document.getElementById("startHour").value = data.start_hour ?? 0;
     document.getElementById("endHour").value = data.end_hour ?? 23;
-    document.getElementById("emailsPerHour").value = data.emails_per_hour || 125;
     document.getElementById("timeVariation").value = data.time_variation_seconds || 300;
 }
 
@@ -187,7 +186,6 @@ settingsForm.addEventListener("submit", async (event) => {
         email_body: document.getElementById("emailBody").value,
         start_hour: parseInt(document.getElementById("startHour").value, 10),
         end_hour: parseInt(document.getElementById("endHour").value, 10),
-        emails_per_hour: parseInt(document.getElementById("emailsPerHour").value, 10),
         time_variation_seconds: parseFloat(document.getElementById("timeVariation").value),
     };
     const result = await apiPost("/api/config", payload);
@@ -221,11 +219,6 @@ sendBatchButton.addEventListener("click", async () => {
     const count = parseInt(batchCount.value, 10);
     if (!count || count <= 0) {
         showMessage(controlMessage, "Batch count must be a number greater than 0.", false);
-        return;
-    }
-    if (count > 20) {
-        batchCount.value = "20";
-        showMessage(controlMessage, "Batch size is capped at 20 emails per send.", false);
         return;
     }
     try {

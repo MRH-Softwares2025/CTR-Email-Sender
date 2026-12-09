@@ -64,7 +64,7 @@ EMAIL_SUBJECT=Your Subject Here
 EMAIL_BODY=Your message here
 START_HOUR=9
 END_HOUR=17
-EMAILS_PER_HOUR=125
+EMAILS_PER_HOUR=2000
 TIME_VARIATION_SECONDS=300
 ```
 
@@ -137,7 +137,7 @@ You can change the email subject and body directly in the GUI:
   - 6 = 6 seconds (aggressive, may trigger spam filters)
 
 - **Emails Per Hour**: How many emails to send per hour
-  - 125 = ~2,000/day over 16 hours
+  - Default: 2,000 per hour; the daily sending limit remains 2,000
   - 200 = ~2,000/day over 10 hours
   - Don't exceed 2,000/day (Gmail limit)
 

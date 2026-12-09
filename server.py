@@ -170,7 +170,7 @@ class ConfigRequest(BaseModel):
     email_body: str
     start_hour: int
     end_hour: int
-    emails_per_hour: int
+    emails_per_hour: Optional[int] = None
     time_variation_seconds: float
 
 
@@ -385,7 +385,7 @@ def load_bot_config():
         email_body=str(settings.get("email_body") or os.getenv("EMAIL_BODY") or "This is an automated email."),
         start_hour=int(settings.get("start_hour") or os.getenv("START_HOUR") or "9"),
         end_hour=int(settings.get("end_hour") or os.getenv("END_HOUR") or "17"),
-        emails_per_hour=int(settings.get("emails_per_hour") or os.getenv("EMAILS_PER_HOUR") or "125"),
+        emails_per_hour=int(settings.get("emails_per_hour") or os.getenv("EMAILS_PER_HOUR") or "2000"),
         time_variation_seconds=float(settings.get("time_variation_seconds") or os.getenv("TIME_VARIATION_SECONDS") or "300"),
     )
     return config
@@ -409,7 +409,7 @@ def load_user_bot_config(user_email: str):
         email_body=str(settings.get("email_body") or os.getenv("EMAIL_BODY") or "This is an automated email."),
         start_hour=int(settings.get("start_hour") or os.getenv("START_HOUR") or "9"),
         end_hour=int(settings.get("end_hour") or os.getenv("END_HOUR") or "17"),
-        emails_per_hour=int(settings.get("emails_per_hour") or os.getenv("EMAILS_PER_HOUR") or "125"),
+        emails_per_hour=int(settings.get("emails_per_hour") or os.getenv("EMAILS_PER_HOUR") or "2000"),
         time_variation_seconds=float(settings.get("time_variation_seconds") or os.getenv("TIME_VARIATION_SECONDS") or "300"),
     )
     return config
@@ -683,7 +683,7 @@ def get_env_defaults():
         "email_body": os.getenv("EMAIL_BODY", "This is an automated email."),
         "start_hour": int(os.getenv("START_HOUR", "9")),
         "end_hour": int(os.getenv("END_HOUR", "17")),
-        "emails_per_hour": int(os.getenv("EMAILS_PER_HOUR", "125")),
+        "emails_per_hour": int(os.getenv("EMAILS_PER_HOUR", "2000")),
         "time_variation_seconds": float(os.getenv("TIME_VARIATION_SECONDS", "300")),
     }
 
@@ -696,6 +696,9 @@ def resolve_config_payload(payload: ConfigRequest) -> dict:
 
     if not data.get("app_password"):
         data["app_password"] = saved.get("app_password") or os.getenv("GMAIL_APP_PASSWORD", "")
+
+    if data.get("emails_per_hour") is None:
+        data["emails_per_hour"] = saved.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "2000"))
 
     oauth_credentials = get_user_oauth_credentials(data["gmail_email"]) if data.get("gmail_email") else None
 
@@ -856,7 +859,7 @@ async def api_login(request: Request, gmail_email: str = Form(...), password: st
             "email_body": settings.get("email_body") or os.getenv("EMAIL_BODY", "This is an automated email."),
             "start_hour": settings.get("start_hour") or int(os.getenv("START_HOUR", "9")),
             "end_hour": settings.get("end_hour") or int(os.getenv("END_HOUR", "17")),
-            "emails_per_hour": settings.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "125")),
+            "emails_per_hour": settings.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "2000")),
             "time_variation_seconds": settings.get("time_variation_seconds") or float(os.getenv("TIME_VARIATION_SECONDS", "300")),
         })
 
@@ -1077,12 +1080,6 @@ async def api_send_batch(request: Request, payload: BatchRequest):
     try:
         user_email = require_login(request)
         ensure_subscription_or_dev_mode(request=request)
-        if payload.count > 20:
-            return JSONResponse(
-                status_code=400,
-                content={"success": False, "message": "Batch size is capped at 20 emails per send."},
-            )
-
         bot = get_user_bot_instance(user_email)
 
         def batch_target():

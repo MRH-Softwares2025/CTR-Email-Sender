@@ -10,21 +10,8 @@
     <div class="container">
         <header>
             <h1>Login</h1>
-            <p>Enter your Gmail address and choose your own password for this app.</p>
+            <p>Enter your Gmail address and your Gmail app password.</p>
         </header>
-
-        <section class="card app-password-help">
-            <h2>How to Get a Gmail App Password</h2>
-            <ol>
-                <li>Sign in to your Google Account.</li>
-                <li>Go to <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">Security</a>.</li>
-                <li>Enable <strong>2-Step Verification</strong>.</li>
-                <li>After 2-Step Verification is active, return to <strong>Security</strong>.</li>
-                <li>Open <strong>App Passwords</strong>.</li>
-                <li>Generate a new App Password.</li>
-                <li>Use the generated 16-character password in this application instead of your normal Gmail password.</li>
-            </ol>
-        </section>
 
         <section class="card">
             <h2>Login</h2>
@@ -46,59 +33,24 @@
                 <div id="loginMessage" class="message"></div>
             </form>
 
-            <p class="note">First time? Enter your Gmail app password once. It will be stored securely for future logins.</p>
-            <p class="note">Tip: choose a simple, easy-to-remember app password for the login form.</p>
-            <p style="text-align:center;margin-top:0.5rem"><a href="#" id="forgotPasswordLink">Forgot password?</a></p>
-            <div class="card" style="margin-top: 1rem; padding: 0.9rem; background: #f8fafc; border: 1px solid #e2e8f0;">
-                <p style="margin:0 0 0.35rem; font-weight:600;">Need help?</p>
-                <p style="margin:0;">Email <a href="mailto:batches254@gmail.com">batches254@gmail.com</a></p>
-            </div>
+            <section class="app-password-help">
+                <h2>How to Get a Gmail App Password</h2>
+                <ol>
+                    <li>Sign in to your Google Account.</li>
+                    <li>Go to <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">Security</a>.</li>
+                    <li>Enable <strong>2-Step Verification</strong>.</li>
+                    <li>After 2-Step Verification is active, return to <strong>Security</strong>.</li>
+                    <li>Open <strong>App Passwords</strong>.</li>
+                    <li>Generate a new App Password.</li>
+                    <li>Use the generated 16-character password in this application instead of your normal Gmail password.</li>
+                </ol>
+            </section>
+
+            <p class="note">Need help? Email <a href="mailto:batches254@gmail.com">batches254@gmail.com</a>.</p>
         </section>
 
-        <!-- Forgot password panel (hidden by default) -->
-        <section class="card" id="forgotPanel" style="display:none">
-            <h2>Reset Password</h2>
-
-            <!-- Step 1: request OTP -->
-            <div id="forgotStep1">
-                <form id="forgotForm">
-                    <label for="forgotEmail">Gmail Address</label>
-                    <input id="forgotEmail" name="gmail_email" type="email" required placeholder="you@gmail.com" />
-                    <button type="submit" class="primary">Send Reset Code</button>
-                    <div id="forgotMessage" class="message"></div>
-                </form>
-            </div>
-
-            <!-- Step 2: enter OTP + new password -->
-            <div id="forgotStep2" style="display:none">
-                <form id="resetForm">
-                    <label for="resetOtp">6-Digit Code</label>
-                    <input id="resetOtp" name="otp" type="text" inputmode="numeric" maxlength="6" required placeholder="______" />
-
-                    <label for="resetNewPassword">New Password</label>
-                    <div class="password-field">
-                        <input id="resetNewPassword" name="new_password" type="password" required placeholder="Enter your new password" />
-                        <button type="button" class="password-toggle" id="resetPasswordToggle" aria-label="Show or hide password">
-                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                                <path d="M12 5c-5 0-9.27 3.11-11 7 1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7zm0 12c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8.5c-1.93 0-3.5 1.57-3.5 3.5S10.07 15.5 12 15.5 15.5 13.93 15.5 12 13.93 8.5 12 8.5z" fill="currentColor" />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <button type="submit" class="primary">Reset Password</button>
-                    <div id="resetMessage" class="message"></div>
-                </form>
-                <p style="text-align:center;margin-top:0.5rem"><a href="#" id="resendCodeLink">Resend code</a></p>
-            </div>
-
-            <div class="card" style="margin-top: 1rem; padding: 0.9rem; background: #f8fafc; border: 1px solid #e2e8f0;">
-                <p style="margin:0 0 0.35rem; font-weight:600;">Need help?</p>
-                <p style="margin:0;">Email <a href="mailto:batches254@gmail.com">batches254@gmail.com</a>.</p>
-            </div>
-            <p style="text-align:center;margin-top:0.75rem"><a href="#" id="backToLoginLink">← Back to Login</a></p>
-        </section>
     </div>
 
-    <script src="/static/login.js?v=4"></script>
+    <script src="/static/login.js?v=5"></script>
 </body>
 </html>

@@ -151,22 +151,16 @@ header {
     padding: 0;
 }
 
-/* Settings layout: two cards side-by-side on wide screens, stacked on mobile */
+/* Keep email and timing configuration cards stacked on every screen size. */
 .settings-wrapper {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 16px;
     margin-bottom: 16px;
 }
 
 .email-config-card, .timing-config-card {
     padding: 16px;
-}
-
-@media (max-width: 800px) {
-    .settings-wrapper {
-        grid-template-columns: 1fr;
-    }
 }
 
 .notification-item {
@@ -390,6 +384,24 @@ button {
     color: var(--text);
     cursor: pointer;
     margin-top: 12px;
+    transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease, filter 140ms ease;
+}
+
+button:not(:disabled):hover {
+    filter: brightness(0.96);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(23, 43, 77, 0.16);
+}
+
+button:not(:disabled):active {
+    filter: brightness(0.88);
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px rgba(23, 43, 77, 0.2);
+}
+
+button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.4);
+    outline-offset: 2px;
 }
 
 button.primary {
@@ -435,6 +447,11 @@ button:disabled {
 
 .password-field button.password-toggle:hover {
     color: var(--text);
+}
+
+.password-field button.password-toggle:active {
+    color: var(--primary);
+    transform: translateY(-50%) scale(0.92);
 }
 
 .password-field button.password-toggle:focus {
@@ -594,10 +611,6 @@ button:disabled {
     }
 
     .stats-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .settings-wrapper {
         grid-template-columns: 1fr;
     }
 

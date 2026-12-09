@@ -87,7 +87,7 @@ EMAIL_SUBJECT=Your Subject Here
 EMAIL_BODY=Your email body content here
 START_HOUR=9
 END_HOUR=17
-EMAILS_PER_HOUR=125
+EMAILS_PER_HOUR=2000
 TIME_VARIATION_SECONDS=300
 MPESA_CONSUMER_KEY=your_mpesa_consumer_key
 MPESA_CONSUMER_SECRET=your_mpesa_consumer_secret
@@ -111,7 +111,7 @@ LOG_LEVEL=INFO
   - If you prefer a single-line value, use `\n` escapes for newlines.
 - **START_HOUR**: Hour to start sending (24-hour format, e.g., 9 for 9 AM)
 - **END_HOUR**: Hour to stop sending (24-hour format, e.g., 17 for 5 PM)
-- **EMAILS_PER_HOUR**: Target emails per hour (125 = ~2,000/day over 16 hours)
+- **EMAILS_PER_HOUR**: Target rate in emails per hour (default 2,000); the daily sending limit remains 2,000
 - **TIME_VARIATION_SECONDS**: Random variation in seconds between sends (300 = 5 minutes)
 - **MPESA_CONSUMER_KEY**: Daraja consumer key for MPESA integration
 - **MPESA_CONSUMER_SECRET**: Daraja consumer secret for MPESA integration

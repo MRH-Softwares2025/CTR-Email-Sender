@@ -200,7 +200,7 @@ class EmailAutomationGUI:
                 email_body=os.getenv('EMAIL_BODY', 'This is an automated email.'),
                 start_hour=int(os.getenv('START_HOUR', 9)),
                 end_hour=int(os.getenv('END_HOUR', 17)),
-                emails_per_hour=int(os.getenv('EMAILS_PER_HOUR', 125)),
+                emails_per_hour=int(os.getenv('EMAILS_PER_HOUR', 2000)),
                 time_variation_seconds=float(os.getenv('TIME_VARIATION_SECONDS', 300))
             )
             self.bot = EmailAutomationBot(config)

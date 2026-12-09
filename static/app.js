@@ -125,7 +125,7 @@ async function loadPageState() {
     document.getElementById("emailBody").value = config.email_body || "";
     document.getElementById("startHour").value = config.start_hour || 9;
     document.getElementById("endHour").value = config.end_hour || 17;
-    document.getElementById("emailsPerHour").value = config.emails_per_hour || 125;
+    document.getElementById("emailsPerHour").value = config.emails_per_hour || 2000;
     document.getElementById("timeVariation").value = config.time_variation_seconds || 300;
 
     const stats = await apiGet("/api/stats");
