@@ -52,9 +52,6 @@
                     <label for="gmailEmail">Gmail Address (Current Session)</label>
                     <input id="gmailEmail" name="gmail_email" type="email" required readonly />
 
-                    <label for="gmailAppPassword">Gmail App Password</label>
-                    <input id="gmailAppPassword" type="text" value="Checking saved credential..." readonly aria-readonly="true" autocomplete="off" />
-
                     <label for="emailSubject">Email Subject</label>
                     <input id="emailSubject" name="email_subject" type="text" required />
 
@@ -79,9 +76,6 @@
                     <input id="startHour" name="start_hour" type="hidden" value="0" />
                     <input id="endHour" name="end_hour" type="hidden" value="23" />
 
-                    <label for="emailsPerHour">Emails Per Hour</label>
-                    <input id="emailsPerHour" name="emails_per_hour" type="number" min="1" required />
-
                     <label for="timeVariation">Time Variation (seconds)</label>
                     <input id="timeVariation" name="time_variation_seconds" type="number" min="0" required />
 
@@ -92,10 +86,6 @@
         </form>
 
         <section class="card controls-card">
-            <div class="card" style="margin-bottom: 1rem; padding: 0.9rem; background: #f8fafc; border: 1px solid #e2e8f0;">
-                <p style="margin:0 0 0.35rem; font-weight:600;">Need help?</p>
-                <p style="margin:0;">Email <a href="mailto:batches254@gmail.com">batches254@gmail.com</a>.</p>
-            </div>
             <h2>Controls</h2>
             <button id="sendSingleButton" type="button" class="primary">Send Single Email</button>
             <label for="batchCount">Batch Count</label>
@@ -114,6 +104,11 @@
                 <div><strong>Failed Emails</strong><span id="failedEmails">0</span></div>
                 <div><strong>Daily Limit</strong><span id="dailyLimit">0</span></div>
             </div>
+        </section>
+
+        <section class="card" style="padding: 0.9rem; background: #f8fafc; border: 1px solid #e2e8f0;">
+            <p style="margin:0 0 0.35rem; font-weight:600;">Need help?</p>
+            <p style="margin:0;">Email <a href="mailto:batches254@gmail.com">batches254@gmail.com</a>.</p>
         </section>
 
     </div>

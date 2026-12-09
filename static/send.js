@@ -134,12 +134,6 @@ function updateSubscriptionUI(data) {
 
 function updateSettingsUI(data) {
     document.getElementById("gmailEmail").value = data.gmail_email || "";
-    const appPasswordStatus = document.getElementById("gmailAppPassword");
-    appPasswordStatus.value = data.app_password_configured
-        ? "Configured and locked"
-        : data.oauth_connected
-            ? "Connected with Google OAuth"
-            : "Not configured";
     document.getElementById("emailSubject").value = data.email_subject || "";
     document.getElementById("emailBody").value = data.email_body || "";
     document.getElementById("startHour").value = data.start_hour ?? 0;
