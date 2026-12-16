@@ -94,6 +94,7 @@ MPESA_CONSUMER_SECRET=your_mpesa_consumer_secret
 MPESA_SHORTCODE=123456
 MPESA_PASSKEY=your_mpesa_passkey
 MPESA_ENVIRONMENT=sandbox
+MPESA_TRANSACTION_TYPE=CustomerPayBillOnline
 MPESA_CALLBACK_URL=https://YOUR-PUBLIC-DOMAIN/api/subscription/callback
 SUBSCRIPTION_AMOUNT=150
 SUBSCRIPTION_DAYS=30
@@ -119,6 +120,7 @@ LOG_LEVEL=INFO
 - **MPESA_SHORTCODE**: MPESA paybill or shortcode for STK Push requests
 - **MPESA_PASSKEY**: MPESA passkey used by your Daraja account
 - **MPESA_ENVIRONMENT**: `sandbox` for testing or `production` for live payments
+- **MPESA_TRANSACTION_TYPE**: `CustomerPayBillOnline` for a Paybill or `CustomerBuyGoodsOnline` for a Buy Goods/Till shortcode
 - **MPESA_CALLBACK_URL**: Public HTTPS endpoint used by Daraja to report the payment result; use `/api/subscription/callback`
 - **SUBSCRIPTION_AMOUNT**: Default monthly subscription price
 - **SUBSCRIPTION_DAYS**: Number of days the subscription remains active after payment

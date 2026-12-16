@@ -45,6 +45,8 @@ Open `.env` and set your values. Important fields:
 - `END_HOUR`
 - `EMAILS_PER_HOUR`
 - `TIME_VARIATION_SECONDS`
+- `MPESA_ENVIRONMENT`
+- `MPESA_TRANSACTION_TYPE` (`CustomerPayBillOnline` for Paybill; `CustomerBuyGoodsOnline` for Buy Goods/Till)
 - `MPESA_CONSUMER_KEY`
 - `MPESA_CONSUMER_SECRET`
 - `MPESA_SHORTCODE`

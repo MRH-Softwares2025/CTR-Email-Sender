@@ -271,10 +271,15 @@ def get_mpesa_config():
     passkey = os.getenv("MPESA_PASSKEY")
     callback_url = os.getenv("MPESA_CALLBACK_URL", "http://localhost:8001/api/subscription/callback").strip()
     env_name = os.getenv("MPESA_ENVIRONMENT", "sandbox").lower()
+    transaction_type = os.getenv("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline").strip()
     if env_name not in ("sandbox", "production"):
         raise RuntimeError("MPESA_ENVIRONMENT must be either 'sandbox' or 'production'.")
     if env_name == "production" and not callback_url.startswith("https://"):
         raise RuntimeError("Production MPESA_CALLBACK_URL must be a publicly reachable HTTPS URL.")
+    if transaction_type not in ("CustomerPayBillOnline", "CustomerBuyGoodsOnline"):
+        raise RuntimeError(
+            "MPESA_TRANSACTION_TYPE must be CustomerPayBillOnline or CustomerBuyGoodsOnline."
+        )
     base_url = os.getenv("MPESA_BASE_URL", "https://sandbox.safaricom.co.ke") if env_name == "sandbox" else os.getenv("MPESA_BASE_URL", "https://api.safaricom.co.ke")
     return {
         "consumer_key": consumer_key,
@@ -283,6 +288,7 @@ def get_mpesa_config():
         "passkey": passkey,
         "callback_url": callback_url,
         "base_url": base_url,
+        "transaction_type": transaction_type,
     }
 
 
@@ -329,7 +335,7 @@ def initiate_mpesa_stk_push(phone_number: str, amount: str = "100"):
         "BusinessShortCode": shortcode,
         "Password": password,
         "Timestamp": timestamp,
-        "TransactionType": "CustomerPayBillOnline",
+        "TransactionType": mpesa_config["transaction_type"],
         "Amount": int(amount),
         "PartyA": normalized_phone,
         "PartyB": shortcode,

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -115,6 +116,30 @@ class SubscriptionPaymentRouteTests(unittest.TestCase):
             plan={"id": 1, "name": "Daily", "price": 10},
             amount=10,
         )
+
+    def test_stk_request_uses_configured_buy_goods_transaction_type(self):
+        config = {
+            "consumer_key": "consumer-key",
+            "consumer_secret": "consumer-secret",
+            "shortcode": "123456",
+            "passkey": "passkey",
+            "callback_url": "https://example.com/api/subscription/callback",
+            "base_url": "https://api.safaricom.co.ke",
+            "transaction_type": "CustomerBuyGoodsOnline",
+        }
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"ResponseCode":"0"}'
+
+        with (
+            mock.patch.object(server, "get_mpesa_config", return_value=config),
+            mock.patch.object(server, "get_mpesa_access_token", return_value="access-token"),
+            mock.patch.object(server.urllib.request, "urlopen", return_value=response) as urlopen,
+        ):
+            server.initiate_mpesa_stk_push("254712345678", amount=10)
+
+        request = urlopen.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["TransactionType"], "CustomerBuyGoodsOnline")
 
 
 if __name__ == "__main__":
