@@ -93,7 +93,8 @@ MPESA_CONSUMER_KEY=your_mpesa_consumer_key
 MPESA_CONSUMER_SECRET=your_mpesa_consumer_secret
 MPESA_SHORTCODE=123456
 MPESA_PASSKEY=your_mpesa_passkey
-MPESA_CALLBACK_URL=http://localhost:8001/api/subscription/confirm
+MPESA_ENVIRONMENT=sandbox
+MPESA_CALLBACK_URL=https://YOUR-PUBLIC-DOMAIN/api/subscription/callback
 SUBSCRIPTION_AMOUNT=150
 SUBSCRIPTION_DAYS=30
 PORT=8001
@@ -117,10 +118,13 @@ LOG_LEVEL=INFO
 - **MPESA_CONSUMER_SECRET**: Daraja consumer secret for MPESA integration
 - **MPESA_SHORTCODE**: MPESA paybill or shortcode for STK Push requests
 - **MPESA_PASSKEY**: MPESA passkey used by your Daraja account
-- **MPESA_CALLBACK_URL**: Local or remote callback endpoint for payment confirmation
+- **MPESA_ENVIRONMENT**: `sandbox` for testing or `production` for live payments
+- **MPESA_CALLBACK_URL**: Public HTTPS endpoint used by Daraja to report the payment result; use `/api/subscription/callback`
 - **SUBSCRIPTION_AMOUNT**: Default monthly subscription price
 - **SUBSCRIPTION_DAYS**: Number of days the subscription remains active after payment
 - **LOG_LEVEL**: Logging level (DEBUG, INFO, WARNING, ERROR)
+
+For production, configure the production consumer key, consumer secret, shortcode, and passkey together in your hosting provider. The callback URL must be publicly reachable over HTTPS. Hosting-provider environment variables take precedence over values in `.env`.
 
 ## Usage
 

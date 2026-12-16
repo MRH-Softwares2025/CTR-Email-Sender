@@ -2,10 +2,7 @@ const subscriptionStatus = document.getElementById("subscriptionStatus");
 const expiryDate = document.getElementById("expiryDate");
 const daysLeft = document.getElementById("daysLeft");
 const payButton = document.getElementById("payButton");
-const confirmPaymentButton = document.getElementById("confirmPaymentButton");
 const mpesaPhone = document.getElementById("mpesaPhone");
-const checkoutInput = document.getElementById("checkoutInput");
-const paymentStatus = document.getElementById("paymentStatus");
 const subscriptionMessage = document.getElementById("subscriptionMessage");
 const subscriptionNote = document.getElementById("subscriptionNote");
 const settingsForm = document.getElementById("settingsForm");
@@ -24,7 +21,6 @@ const dailyLimit = document.getElementById("dailyLimit");
 const activityLog = document.getElementById("activityLog");
 
 let subscriptionActive = false;
-let lastCheckoutRequestId = null;
 
 async function apiGet(path) {
     try {
@@ -117,7 +113,6 @@ function updateLogsUI(logs) {
 async function loadPageState() {
     const subscription = await apiGet("/api/subscription");
     updateSubscriptionUI(subscription);
-    checkoutInput.value = lastCheckoutRequestId || "";
 
     const config = await apiGet("/api/config");
     document.getElementById("gmailEmail").value = config.gmail_email || "";
@@ -158,25 +153,7 @@ payButton.addEventListener("click", async () => {
         return;
     }
     const result = await apiPost("/api/subscription/pay", { phone_number: phoneNumber });
-    lastCheckoutRequestId = result.checkout_request_id || null;
-    checkoutInput.value = lastCheckoutRequestId || "";
     showMessage(subscriptionMessage, result.message || "Payment started.", result.success !== false);
-});
-
-confirmPaymentButton.addEventListener("click", async () => {
-    const checkoutRequestId = checkoutInput.value.trim();
-    if (!checkoutRequestId) {
-        showMessage(subscriptionMessage, "Enter a checkout request ID first.", false);
-        return;
-    }
-
-    const status = paymentStatus.value;
-    const result = await apiPost("/api/subscription/confirm", {
-        checkout_request_id: checkoutRequestId,
-        status,
-    });
-    showMessage(subscriptionMessage, result.message || "Payment confirmation submitted.", result.success !== false);
-    await loadPageState();
 });
 
 sendSingleButton.addEventListener("click", async () => {

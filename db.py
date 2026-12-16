@@ -90,6 +90,7 @@ CREATE_PAYMENTS_TABLE = """
 CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY,
     checkout_request_id TEXT UNIQUE,
+    mpesa_checkout_request_id TEXT,
     gmail_email TEXT,
     phone_number TEXT,
     status TEXT,
@@ -216,6 +217,15 @@ def _ensure_sqlite_migrations(conn):
         conn.execute("ALTER TABLE users ADD COLUMN oauth_credentials TEXT")
     if "oauth_connected_at" not in names:
         conn.execute("ALTER TABLE users ADD COLUMN oauth_connected_at TEXT")
+
+    payment_cols = conn.execute("PRAGMA table_info(payments)").fetchall()
+    payment_names = {row[1] for row in payment_cols}
+    if "mpesa_checkout_request_id" not in payment_names:
+        conn.execute("ALTER TABLE payments ADD COLUMN mpesa_checkout_request_id TEXT")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_mpesa_checkout_request_id "
+        "ON payments (mpesa_checkout_request_id)"
+    )
 
 
 initialize_db()
@@ -503,6 +513,39 @@ def update_payment_attempt(checkout_request_id, status, plan_id=None, amount=Non
         conn.commit()
 
 
+def set_mpesa_checkout_request_id(checkout_request_id, mpesa_checkout_request_id):
+    now = _now_iso()
+    if _BACKEND == "firestore":
+        db = _load_firestore_client()
+        db.collection("payments").document(checkout_request_id).set(
+            {"mpesa_checkout_request_id": mpesa_checkout_request_id, "updated_at": now},
+            merge=True,
+        )
+        return
+
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE payments SET mpesa_checkout_request_id = ?, updated_at = ? WHERE checkout_request_id = ?",
+            (mpesa_checkout_request_id, now, checkout_request_id),
+        )
+        conn.commit()
+
+
+def _payment_from_data(data, payment_id=None):
+    return {
+        "id": payment_id,
+        "checkout_request_id": data.get("checkout_request_id"),
+        "mpesa_checkout_request_id": data.get("mpesa_checkout_request_id"),
+        "gmail_email": data.get("gmail_email"),
+        "phone_number": data.get("phone_number"),
+        "status": data.get("status"),
+        "plan_id": data.get("plan_id"),
+        "amount": data.get("amount"),
+        "created_at": data.get("created_at"),
+        "updated_at": data.get("updated_at"),
+    }
+
+
 def get_payment(checkout_request_id):
     if _BACKEND == "firestore":
         db = _load_firestore_client()
@@ -510,34 +553,41 @@ def get_payment(checkout_request_id):
         if not doc.exists:
             return None
         data = doc.to_dict() or {}
-        return {
-            "id": None,
-            "checkout_request_id": data.get("checkout_request_id", checkout_request_id),
-            "gmail_email": data.get("gmail_email"),
-            "phone_number": data.get("phone_number"),
-            "status": data.get("status"),
-            "plan_id": data.get("plan_id"),
-            "amount": data.get("amount"),
-            "created_at": data.get("created_at"),
-            "updated_at": data.get("updated_at"),
-        }
+        data.setdefault("checkout_request_id", checkout_request_id)
+        return _payment_from_data(data)
 
     with get_connection() as conn:
         row = conn.execute("SELECT * FROM payments WHERE checkout_request_id = ?", (checkout_request_id,)).fetchone()
         if not row:
             return None
 
-        return {
-            "id": row["id"],
-            "checkout_request_id": row["checkout_request_id"],
-            "gmail_email": row["gmail_email"],
-            "phone_number": row["phone_number"],
-            "status": row["status"],
-            "plan_id": row["plan_id"],
-            "amount": row["amount"],
-            "created_at": row["created_at"],
-            "updated_at": row["updated_at"],
-        }
+        return _payment_from_data(dict(row), payment_id=row["id"])
+
+
+def get_payment_by_mpesa_checkout_request_id(mpesa_checkout_request_id):
+    if _BACKEND == "firestore":
+        db = _load_firestore_client()
+        matches = (
+            db.collection("payments")
+            .where("mpesa_checkout_request_id", "==", mpesa_checkout_request_id)
+            .limit(1)
+            .stream()
+        )
+        doc = next(iter(matches), None)
+        if not doc:
+            return None
+        data = doc.to_dict() or {}
+        data.setdefault("checkout_request_id", doc.id)
+        return _payment_from_data(data)
+
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM payments WHERE mpesa_checkout_request_id = ?",
+            (mpesa_checkout_request_id,),
+        ).fetchone()
+        if not row:
+            return None
+        return _payment_from_data(dict(row), payment_id=row["id"])
 
 
 def add_log(message):

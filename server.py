@@ -33,7 +33,8 @@ from db import (
     update_payment_attempt,
     get_plans,
     get_plan,
-    get_payment,
+    get_payment_by_mpesa_checkout_request_id,
+    set_mpesa_checkout_request_id,
     create_user,
     get_user,
     get_user_oauth_credentials,
@@ -90,7 +91,7 @@ def load_env_file():
 
         if "=" in raw_line:
             key, value = raw_line.split("=", 1)
-            os.environ[key] = value
+            os.environ.setdefault(key, value)
 
     if body_lines:
         os.environ["EMAIL_BODY"] = "\n".join(body_lines)
@@ -268,8 +269,12 @@ def get_mpesa_config():
     consumer_secret = os.getenv("MPESA_CONSUMER_SECRET")
     shortcode = os.getenv("MPESA_SHORTCODE")
     passkey = os.getenv("MPESA_PASSKEY")
-    callback_url = os.getenv("MPESA_CALLBACK_URL", "http://localhost:8001/api/subscription/callback")
+    callback_url = os.getenv("MPESA_CALLBACK_URL", "http://localhost:8001/api/subscription/callback").strip()
     env_name = os.getenv("MPESA_ENVIRONMENT", "sandbox").lower()
+    if env_name not in ("sandbox", "production"):
+        raise RuntimeError("MPESA_ENVIRONMENT must be either 'sandbox' or 'production'.")
+    if env_name == "production" and not callback_url.startswith("https://"):
+        raise RuntimeError("Production MPESA_CALLBACK_URL must be a publicly reachable HTTPS URL.")
     base_url = os.getenv("MPESA_BASE_URL", "https://sandbox.safaricom.co.ke") if env_name == "sandbox" else os.getenv("MPESA_BASE_URL", "https://api.safaricom.co.ke")
     return {
         "consumer_key": consumer_key,
@@ -559,7 +564,7 @@ async def api_subscription_pay(request: Request, payload: SubscriptionPayRequest
     except ValueError as exc:
         return {"success": False, "message": str(exc)}
 
-    checkout_request_id = f"checkout_{int(datetime.now(timezone.utc).timestamp())}"
+    checkout_request_id = f"checkout_{secrets.token_urlsafe(18)}"
     add_payment_attempt(
         checkout_request_id=checkout_request_id,
         phone_number=normalized_phone,
@@ -572,15 +577,32 @@ async def api_subscription_pay(request: Request, payload: SubscriptionPayRequest
 
     try:
         mpesa_response = initiate_mpesa_stk_push(normalized_phone, amount=plan["price"])
-        add_log(f"MPESA STK Push sent for {normalized_phone} - KES {plan['price']}")
+        mpesa_checkout_request_id = mpesa_response.get("CheckoutRequestID")
+        if str(mpesa_response.get("ResponseCode")) != "0" or not mpesa_checkout_request_id:
+            update_payment_attempt(checkout_request_id, "Failed")
+            message = (
+                mpesa_response.get("ResponseDescription")
+                or mpesa_response.get("CustomerMessage")
+                or "M-Pesa did not accept the STK Push request."
+            )
+            add_log(f"MPESA STK Push rejected: {message}")
+            return {
+                "success": False,
+                "message": message,
+                "checkout_request_id": checkout_request_id,
+                "plan": plan,
+            }
+
+        set_mpesa_checkout_request_id(checkout_request_id, mpesa_checkout_request_id)
+        add_log(f"MPESA STK Push accepted for {normalized_phone} - KES {plan['price']}")
         return {
             "success": True,
-            "message": "MPESA STK Push initiated. Complete the prompt on your phone to activate the subscription.",
+            "message": "M-Pesa accepted the STK Push request. Complete the prompt on your phone; access starts after payment is confirmed.",
             "checkout_request_id": checkout_request_id,
-            "mpesa_response": mpesa_response,
             "plan": plan,
         }
     except Exception as exc:
+        update_payment_attempt(checkout_request_id, "Failed")
         add_log(f"MPESA initiation failed: {exc}")
         return {
             "success": False,
@@ -590,73 +612,38 @@ async def api_subscription_pay(request: Request, payload: SubscriptionPayRequest
         }
 
 
-@app.post("/api/subscription/confirm")
-async def api_subscription_confirm(request: Request):
-    payload = await request.json()
-    notification_manager = get_notification_manager()
-
-    callback = payload.get("Body", {}).get("stkCallback") if isinstance(payload, dict) else None
-    if callback:
-        checkout_request_id = callback.get("CheckoutRequestID") or callback.get("MerchantRequestID")
-        result_code = callback.get("ResultCode")
-        result_desc = callback.get("ResultDesc", "No description provided")
-        status = "success" if result_code == 0 else "failed"
-    else:
-        checkout_request_id = payload.get("checkout_request_id")
-        status = str(payload.get("status", "")).lower()
-        result_desc = payload.get("message", "No description provided")
-
-    if status != "success":
-        if checkout_request_id:
-            update_payment_attempt(checkout_request_id, "Failed")
-            add_log(f"Payment confirmation failed for {checkout_request_id}: {result_desc}")
-        notification_manager.add_payment_notification(success=False)
-        return {"success": False, "message": "Payment did not succeed."}
-
-    payment = get_payment(checkout_request_id) if checkout_request_id else None
-    if not payment or not payment.get("plan_id"):
-        if checkout_request_id:
-            update_payment_attempt(checkout_request_id, "Failed")
-            add_log(f"Payment confirmation failed: No plan found for {checkout_request_id}")
-        return {"success": False, "message": "Invalid payment: No plan associated."}
-
-    plan = get_plan(payment["plan_id"])
-    if not plan:
-        update_payment_attempt(checkout_request_id, "Failed")
-        add_log(f"Payment confirmation failed: Invalid plan ID {payment['plan_id']}")
-        return {"success": False, "message": "Invalid plan."}
-
-    result = activate_subscription_for_payment(
-        checkout_request_id=checkout_request_id,
-        gmail_email=payment.get("gmail_email"),
-        plan=plan,
-        amount=payment.get("amount") or plan["price"],
-    )
-    notification_manager.add_payment_notification(success=True, amount=plan["price"], plan_name=plan["name"])
-    return result
-
-
-@app.post("/api/subscription/callback")
-async def api_subscription_callback(request: Request):
-    payload = await request.json()
-    callback = payload.get("Body", {}).get("stkCallback")
+def process_mpesa_callback(payload):
+    body = payload.get("Body") if isinstance(payload, dict) else None
+    callback = body.get("stkCallback") if isinstance(body, dict) else None
     if not callback:
         raise HTTPException(status_code=400, detail="Invalid MPESA callback payload")
 
-    checkout_request_id = callback.get("CheckoutRequestID") or callback.get("MerchantRequestID")
+    mpesa_checkout_request_id = callback.get("CheckoutRequestID")
+    if not mpesa_checkout_request_id:
+        raise HTTPException(status_code=400, detail="M-Pesa callback is missing CheckoutRequestID")
+
+    payment = get_payment_by_mpesa_checkout_request_id(mpesa_checkout_request_id)
+    if not payment:
+        add_log(f"MPESA callback received for unknown checkout {mpesa_checkout_request_id}")
+        return {"success": False, "message": "No matching payment request was found."}
+
+    checkout_request_id = payment["checkout_request_id"]
+    if payment.get("status") == "Success":
+        return {"success": True, "message": "Payment was already confirmed."}
+    if payment.get("status") != "Pending":
+        return {"success": False, "message": "This payment request is no longer pending."}
+
     result_code = callback.get("ResultCode")
     result_desc = callback.get("ResultDesc", "No description provided")
-
     notification_manager = get_notification_manager()
 
-    if result_code != 0:
+    if str(result_code) != "0":
         update_payment_attempt(checkout_request_id, "Failed")
         add_log(f"MPESA callback failed: {checkout_request_id} ({result_desc})")
         notification_manager.add_payment_notification(success=False)
-        return {"success": False, "message": f"Payment failed: {result_desc}"}
+        return {"success": False, "message": f"Payment did not succeed: {result_desc}"}
 
-    payment = get_payment(checkout_request_id)
-    if not payment or not payment.get("plan_id"):
+    if not payment.get("plan_id"):
         update_payment_attempt(checkout_request_id, "Failed")
         add_log(f"MPESA callback failed: No plan found for {checkout_request_id}")
         return {"success": False, "message": "Invalid payment: No plan associated."}
@@ -675,6 +662,25 @@ async def api_subscription_callback(request: Request):
     )
     notification_manager.add_payment_notification(success=True, amount=plan["price"], plan_name=plan["name"])
     return result
+
+
+@app.post("/api/subscription/confirm")
+async def api_subscription_confirm(request: Request):
+    payload = await request.json()
+    body = payload.get("Body") if isinstance(payload, dict) else None
+    callback = body.get("stkCallback") if isinstance(body, dict) else None
+    if not callback:
+        return {
+            "success": False,
+            "message": "Manual payment confirmation is disabled. Payment must be confirmed by an M-Pesa callback.",
+        }
+    return process_mpesa_callback(payload)
+
+
+@app.post("/api/subscription/callback")
+async def api_subscription_callback(request: Request):
+    payload = await request.json()
+    return process_mpesa_callback(payload)
 
 
 def get_env_defaults():

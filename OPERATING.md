@@ -55,9 +55,7 @@ Open `.env` and set your values. Important fields:
 - `PORT`
 - `LOG_LEVEL`
 
-> Note: If you do not yet have real MPESA/Daraja credentials, you can still use the app locally by leaving the MPESA fields empty and using the manual payment confirmation flow.
->
-> In this mode, click `Pay with MPESA`, then use `Confirm Payment` with the generated checkout ID and enter `success` as the status.
+> Note: Do not manually mark a payment as successful. Use Daraja sandbox credentials for payment-flow testing; only a Daraja callback activates a subscription.
 >
 You can use raw multiline text for `EMAIL_BODY` in `.env`.
 
@@ -87,8 +85,7 @@ http://localhost:8001/
 
 - Click `Pay with MPESA` to start payment.
 - Enter a phone number when prompted.
-- After payment initiation, the last checkout ID appears in the UI.
-- Click `Confirm Payment` and enter the checkout ID and status to activate the subscription.
+- Complete the STK prompt on the phone. The subscription becomes active only after Daraja's callback is received.
 
 ### Settings
 
