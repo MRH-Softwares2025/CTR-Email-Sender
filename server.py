@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import os
 import re
 import secrets
@@ -645,7 +646,15 @@ def process_mpesa_callback(payload):
 
     if str(result_code) != "0":
         update_payment_attempt(checkout_request_id, "Failed")
-        add_log(f"MPESA callback failed: {checkout_request_id} ({result_desc})")
+        logging.warning(
+            "MPESA callback failed: ResultCode=%s, ResultDesc=%s",
+            result_code,
+            result_desc,
+        )
+        add_log(
+            f"MPESA callback failed: {checkout_request_id} "
+            f"(ResultCode={result_code}; ResultDesc={result_desc})"
+        )
         notification_manager.add_payment_notification(success=False)
         return {"success": False, "message": f"Payment did not succeed: {result_desc}"}
 

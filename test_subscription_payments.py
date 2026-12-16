@@ -117,6 +117,38 @@ class SubscriptionPaymentRouteTests(unittest.TestCase):
             amount=10,
         )
 
+    def test_failed_callback_logs_provider_result_code(self):
+        payment = {"checkout_request_id": "local-checkout", "status": "Pending"}
+        notification_manager = mock.Mock()
+        callback_payload = {
+            "Body": {
+                "stkCallback": {
+                    "CheckoutRequestID": "daraja-checkout",
+                    "ResultCode": 1032,
+                    "ResultDesc": "Request failed",
+                }
+            }
+        }
+        with (
+            mock.patch.object(server, "get_payment_by_mpesa_checkout_request_id", return_value=payment),
+            mock.patch.object(server, "update_payment_attempt") as update_payment,
+            mock.patch.object(server, "get_notification_manager", return_value=notification_manager),
+            mock.patch.object(server.logging, "warning") as log_warning,
+            mock.patch.object(server, "add_log") as add_log,
+        ):
+            response = self.client.post("/api/subscription/callback", json=callback_payload)
+
+        self.assertFalse(response.json()["success"])
+        update_payment.assert_called_once_with("local-checkout", "Failed")
+        log_warning.assert_called_once_with(
+            "MPESA callback failed: ResultCode=%s, ResultDesc=%s",
+            1032,
+            "Request failed",
+        )
+        add_log.assert_called_once_with(
+            "MPESA callback failed: local-checkout (ResultCode=1032; ResultDesc=Request failed)"
+        )
+
     def test_stk_request_uses_configured_buy_goods_transaction_type(self):
         config = {
             "consumer_key": "consumer-key",
