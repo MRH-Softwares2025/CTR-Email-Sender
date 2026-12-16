@@ -88,7 +88,7 @@ http://localhost:8001/
 
 - Click `Pay with MPESA` to start payment.
 - Enter a phone number when prompted.
-- Complete the STK prompt on the phone. The subscription becomes active only after Daraja's callback is received.
+- Complete the STK prompt on the phone. After Daraja's successful callback, the app automatically opens the email-sending page.
 
 ### Settings
 

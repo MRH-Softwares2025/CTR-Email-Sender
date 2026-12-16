@@ -153,6 +153,28 @@ async function loadSubscriptionState() {
     updateSubscriptionUI(subscription);
 }
 
+async function waitForPaymentConfirmation() {
+    try {
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            const subscription = await apiGet("/api/subscription");
+            if (subscription.success === false) {
+                throw new Error(subscription.message || "Could not check payment status.");
+            }
+            updateSubscriptionUI(subscription);
+            if (subscription.active) {
+                showMessage("Payment confirmed. Opening email sending...");
+                window.location.assign("/send");
+                return;
+            }
+        }
+        showMessage("Payment is not confirmed yet. Refresh this page to check again.", false);
+    } catch (error) {
+        console.error("Could not verify the payment status:", error);
+        showMessage(error.message || "Could not verify payment status. Refresh this page to try again.", false);
+    }
+}
+
 payButton.addEventListener("click", async () => {
     const phoneNumber = mpesaPhone.value.trim();
     if (!phoneNumber) {
@@ -169,7 +191,7 @@ payButton.addEventListener("click", async () => {
     });
     if (result.success) {
         showMessage(result.message || "M-Pesa accepted the request. Complete the prompt on your phone; access starts after payment is confirmed.");
-        await loadSubscriptionState();
+        await waitForPaymentConfirmation();
     } else {
         showMessage(result.message || "Payment initiation failed.", false);
     }
