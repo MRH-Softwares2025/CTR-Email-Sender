@@ -269,6 +269,7 @@ def get_mpesa_config():
     consumer_key = os.getenv("MPESA_CONSUMER_KEY")
     consumer_secret = os.getenv("MPESA_CONSUMER_SECRET")
     shortcode = os.getenv("MPESA_SHORTCODE")
+    till_number = os.getenv("MPESA_TILL_NUMBER", "").strip()
     passkey = os.getenv("MPESA_PASSKEY")
     callback_url = os.getenv("MPESA_CALLBACK_URL", "http://localhost:8001/api/subscription/callback").strip()
     env_name = os.getenv("MPESA_ENVIRONMENT", "sandbox").lower()
@@ -281,11 +282,16 @@ def get_mpesa_config():
         raise RuntimeError(
             "MPESA_TRANSACTION_TYPE must be CustomerPayBillOnline or CustomerBuyGoodsOnline."
         )
+    if transaction_type == "CustomerBuyGoodsOnline" and not till_number:
+        raise RuntimeError(
+            "Set MPESA_TILL_NUMBER to the registered store/till number for Buy Goods STK Pushes."
+        )
     base_url = os.getenv("MPESA_BASE_URL", "https://sandbox.safaricom.co.ke") if env_name == "sandbox" else os.getenv("MPESA_BASE_URL", "https://api.safaricom.co.ke")
     return {
         "consumer_key": consumer_key,
         "consumer_secret": consumer_secret,
         "shortcode": shortcode,
+        "till_number": till_number,
         "passkey": passkey,
         "callback_url": callback_url,
         "base_url": base_url,
@@ -339,7 +345,11 @@ def initiate_mpesa_stk_push(phone_number: str, amount: str = "100"):
         "TransactionType": mpesa_config["transaction_type"],
         "Amount": int(amount),
         "PartyA": normalized_phone,
-        "PartyB": shortcode,
+        "PartyB": (
+            mpesa_config["till_number"]
+            if mpesa_config["transaction_type"] == "CustomerBuyGoodsOnline"
+            else shortcode
+        ),
         "PhoneNumber": normalized_phone,
         "CallBackURL": callback_url,
         "AccountReference": "EmailSubscription",

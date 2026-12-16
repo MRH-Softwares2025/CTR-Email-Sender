@@ -92,6 +92,7 @@ TIME_VARIATION_SECONDS=300
 MPESA_CONSUMER_KEY=your_mpesa_consumer_key
 MPESA_CONSUMER_SECRET=your_mpesa_consumer_secret
 MPESA_SHORTCODE=123456
+MPESA_TILL_NUMBER=your_store_or_till_number
 MPESA_PASSKEY=your_mpesa_passkey
 MPESA_ENVIRONMENT=sandbox
 MPESA_TRANSACTION_TYPE=CustomerPayBillOnline
@@ -117,7 +118,8 @@ LOG_LEVEL=INFO
 - **TIME_VARIATION_SECONDS**: Random variation in seconds between sends (300 = 5 minutes)
 - **MPESA_CONSUMER_KEY**: Daraja consumer key for MPESA integration
 - **MPESA_CONSUMER_SECRET**: Daraja consumer secret for MPESA integration
-- **MPESA_SHORTCODE**: MPESA paybill or shortcode for STK Push requests
+- **MPESA_SHORTCODE**: Business shortcode/agent number associated with your Daraja app
+- **MPESA_TILL_NUMBER**: Registered store/till number; required for `CustomerBuyGoodsOnline`
 - **MPESA_PASSKEY**: MPESA passkey used by your Daraja account
 - **MPESA_ENVIRONMENT**: `sandbox` for testing or `production` for live payments
 - **MPESA_TRANSACTION_TYPE**: `CustomerPayBillOnline` for a Paybill or `CustomerBuyGoodsOnline` for a Buy Goods/Till shortcode

@@ -50,6 +50,7 @@ Open `.env` and set your values. Important fields:
 - `MPESA_CONSUMER_KEY`
 - `MPESA_CONSUMER_SECRET`
 - `MPESA_SHORTCODE`
+- `MPESA_TILL_NUMBER` (required for `CustomerBuyGoodsOnline`)
 - `MPESA_PASSKEY`
 - `MPESA_CALLBACK_URL`
 - `SUBSCRIPTION_AMOUNT`

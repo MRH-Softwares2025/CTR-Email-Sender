@@ -153,7 +153,8 @@ class SubscriptionPaymentRouteTests(unittest.TestCase):
         config = {
             "consumer_key": "consumer-key",
             "consumer_secret": "consumer-secret",
-            "shortcode": "123456",
+            "shortcode": "agent-shortcode",
+            "till_number": "store-till",
             "passkey": "passkey",
             "callback_url": "https://example.com/api/subscription/callback",
             "base_url": "https://api.safaricom.co.ke",
@@ -172,6 +173,19 @@ class SubscriptionPaymentRouteTests(unittest.TestCase):
         request = urlopen.call_args.args[0]
         payload = json.loads(request.data.decode("utf-8"))
         self.assertEqual(payload["TransactionType"], "CustomerBuyGoodsOnline")
+        self.assertEqual(payload["BusinessShortCode"], "agent-shortcode")
+        self.assertEqual(payload["PartyB"], "store-till")
+
+    def test_buy_goods_requires_an_explicit_till_number(self):
+        config = {
+            "MPESA_ENVIRONMENT": "production",
+            "MPESA_TRANSACTION_TYPE": "CustomerBuyGoodsOnline",
+            "MPESA_CALLBACK_URL": "https://example.com/api/subscription/callback",
+            "MPESA_TILL_NUMBER": "",
+        }
+        with mock.patch.dict("os.environ", config):
+            with self.assertRaisesRegex(RuntimeError, "MPESA_TILL_NUMBER"):
+                server.get_mpesa_config()
 
 
 if __name__ == "__main__":
