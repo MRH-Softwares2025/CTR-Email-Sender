@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import smtplib
+import socket
 import threading
 import urllib.parse
 import urllib.request
@@ -535,12 +536,26 @@ async def send_page(request: Request):
 
 
 @app.get("/health")
-async def health_check():
+def health_check():
+    smtp_reachable = False
+    smtp_error = None
+    try:
+        with socket.create_connection(("smtp.gmail.com", 587), timeout=3):
+            smtp_reachable = True
+    except OSError as exc:
+        smtp_error = f"[Errno {exc.errno}] {exc.strerror or str(exc)}"
+
     return {
         "status": "ok",
         "environment": APP_ENV,
         "debug": DEBUG,
         "running": bool(bot_thread and bot_thread.is_alive()),
+        "smtp_outbound": {
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "reachable": smtp_reachable,
+            "error": smtp_error,
+        },
     }
 
 

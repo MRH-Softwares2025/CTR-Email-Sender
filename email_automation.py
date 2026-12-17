@@ -149,8 +149,17 @@ class EmailAutomationBot:
             logger.error(message)
             return {'success': False, 'message': message}
         except Exception as e:
-            message = f'Credential check failed: {e}'
-            logger.error(message)
+            error_text = str(e)
+            if getattr(e, 'errno', None) == 101 or 'Network is unreachable' in error_text:
+                message = (
+                    'Gmail SMTP is unreachable from the server (network error). '
+                    'Confirm the hosting provider allows outbound SMTP to smtp.gmail.com port 587 '
+                    'and has working IPv4/DNS access. This is a server/network issue, not necessarily '
+                    'an incorrect Gmail address or app password.'
+                )
+            else:
+                message = f'Credential check failed: {e}'
+            logger.error(message, exc_info=True)
             return {'success': False, 'message': message}
 
     def _record_send_failure(self, message):
