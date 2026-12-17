@@ -136,7 +136,7 @@ class EmailAutomationBot:
                 return {'success': False, 'message': message}
 
         try:
-            with smtplib.SMTP('smtp.gmail.com', 587, timeout=30) as server:
+            with smtplib.SMTP('smtp.gmail.com', 587, timeout=20) as server:
                 server.starttls()
                 server.login(self.gmail_email, self.app_password)
             return {'success': True, 'message': 'SMTP credentials verified successfully.'}

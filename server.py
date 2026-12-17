@@ -20,6 +20,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from passlib.context import CryptContext
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from db import (
     add_log,
@@ -893,7 +894,19 @@ async def api_login(request: Request, gmail_email: str = Form(...), password: st
     if not app_password:
         return JSONResponse(status_code=400, content={"success": False, "message": "Gmail app password is required"})
 
-    verification = verify_gmail_app_password(gmail_email, app_password)
+    try:
+        verification = await run_in_threadpool(
+            verify_gmail_app_password, gmail_email, app_password
+        )
+    except Exception as exc:
+        logging.exception("Unexpected Gmail credential verification failure")
+        return JSONResponse(
+            status_code=503,
+            content={
+                "success": False,
+                "message": "The login service could not complete Gmail SMTP verification. Check server logs and outbound SMTP/network access.",
+            },
+        )
     if not verification.get("success"):
         return JSONResponse(
             status_code=401,

@@ -14,6 +14,19 @@ const planName = document.getElementById("planName");
 let selectedPlan = null;
 let plans = [];
 
+function setButtonLoading(button, loadingText) {
+    if (!button) return () => {};
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = loadingText;
+    return () => {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = originalText;
+    };
+}
+
 async function apiGet(path) {
     const response = await fetch(path);
     const result = await response.json();
@@ -185,6 +198,7 @@ payButton.addEventListener("click", async () => {
         showMessage("Please select a plan first.", false);
         return;
     }
+    const finishLoading = setButtonLoading(payButton, "Processing payment...");
     const result = await apiPost("/api/subscription/pay", { 
         phone_number: phoneNumber,
         plan_id: selectedPlan.id
@@ -192,18 +206,27 @@ payButton.addEventListener("click", async () => {
     if (result.success) {
         showMessage(result.message || "M-Pesa accepted the request. Complete the prompt on your phone; access starts after payment is confirmed.");
         await waitForPaymentConfirmation();
+        finishLoading();
     } else {
+        finishLoading();
         showMessage(result.message || "Payment initiation failed.", false);
     }
 });
 
 if (resetButton) {
     resetButton.addEventListener("click", async () => {
-        const result = await apiPost("/api/reset", {});
-        if (result.success) {
-            window.location.href = "/login";
-        } else {
-            showMessage(result.message || "Reset failed.", false);
+        const finishLoading = setButtonLoading(resetButton, "Resetting...");
+        try {
+            const result = await apiPost("/api/reset", {});
+            finishLoading();
+            if (result.success) {
+                window.location.href = "/login";
+            } else {
+                showMessage(result.message || "Reset failed.", false);
+            }
+        } catch (error) {
+            finishLoading();
+            showMessage(error.message || "Reset failed.", false);
         }
     });
 }
@@ -211,9 +234,18 @@ if (resetButton) {
 const logoutButton = document.getElementById("logoutButton");
 if (logoutButton) {
     logoutButton.addEventListener("click", async () => {
-        const result = await apiPost("/api/logout", {});
-        if (result.success) {
-            window.location.href = result.redirect || "/login";
+        const finishLoading = setButtonLoading(logoutButton, "Logging out...");
+        try {
+            const result = await apiPost("/api/logout", {});
+            finishLoading();
+            if (result.success) {
+                window.location.href = result.redirect || "/login";
+            } else {
+                showMessage(result.message || "Logout failed.", false);
+            }
+        } catch (error) {
+            finishLoading();
+            showMessage(error.message || "Logout failed.", false);
         }
     });
 }

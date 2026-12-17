@@ -26,6 +26,19 @@ let sendStatusPollTimer = null;
 let sendStatusSawActive = false;
 let sendStatusInactivePolls = 0;
 
+function setButtonLoading(button, loadingText) {
+    if (!button) return () => {};
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = loadingText;
+    return () => {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = originalText;
+    };
+}
+
 // Notification elements
 const notificationBell = document.getElementById("notificationBell");
 const notificationBadge = document.getElementById("notificationBadge");
@@ -239,19 +252,28 @@ async function loadPageState() {
 
 settingsForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const finishLoading = setButtonLoading(event.submitter, "Saving...");
     const payload = buildConfigPayload();
-    const result = await apiPost("/api/config", payload);
-    showMessage(configMessage, result.message || "Settings saved.", result.success !== false);
-    if (result.success) {
-        await loadPageState();
+    try {
+        const result = await apiPost("/api/config", payload);
+        finishLoading();
+        showMessage(configMessage, result.message || "Settings saved.", result.success !== false);
+        if (result.success) {
+            await loadPageState();
+        }
+    } catch (error) {
+        finishLoading();
+        showMessage(configMessage, error.message || "Could not save settings.", false);
     }
 });
 
 credentialUpdateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const finishLoading = setButtonLoading(event.submitter, "Verifying...");
     const appPassword = credentialAppPassword.value;
     try {
         const result = await apiPost("/api/config", buildConfigPayload(appPassword));
+        finishLoading();
         showMessage(
             credentialUpdateMessage,
             result.message || "Could not verify the Gmail app password.",
@@ -266,16 +288,20 @@ credentialUpdateForm.addEventListener("submit", async (event) => {
             showMessage(controlMessage, "Gmail credentials verified and saved. You can try sending again.");
         }
     } catch (error) {
+        finishLoading();
         showMessage(credentialUpdateMessage, error.message || "Could not save Gmail credentials.", false);
     }
 });
 
 sendSingleButton.addEventListener("click", async () => {
+    const finishLoading = setButtonLoading(sendSingleButton, "Sending...");
     try {
         const result = await apiPost("/api/send/single");
+        finishLoading();
         showMessage(controlMessage, result.message || "Sent single email.", result.success !== false);
         await loadPageState();
     } catch (error) {
+        finishLoading();
         showMessage(controlMessage, error.message || "The send request failed.", false);
     }
 });
@@ -286,22 +312,28 @@ sendBatchButton.addEventListener("click", async () => {
         showMessage(controlMessage, "Batch count must be a number greater than 0.", false);
         return;
     }
+    const finishLoading = setButtonLoading(sendBatchButton, "Starting...");
     try {
         const result = await apiPost("/api/send/batch", { count });
+        finishLoading();
         showMessage(controlMessage, result.message || "Batch started.", result.success !== false);
         if (result.success !== false) startSendStatusPolling();
         await loadPageState();
     } catch (error) {
+        finishLoading();
         showMessage(controlMessage, error.message || "The batch send request failed.", false);
     }
 });
 
 stopButton.addEventListener("click", async () => {
+    const finishLoading = setButtonLoading(stopButton, "Stopping...");
     try {
         const result = await apiPost("/api/send/stop");
+        finishLoading();
         showMessage(controlMessage, result.message || "Stopped.", result.success !== false);
         await loadPageState();
     } catch (error) {
+        finishLoading();
         showMessage(controlMessage, error.message || "The stop request failed.", false);
     }
 });
@@ -359,14 +391,20 @@ if (notificationBell) {
     notificationBell.addEventListener("click", (e) => {
         e.stopPropagation();
         toggleNotificationDropdown();
-        loadNotifications();
+        notificationBell.setAttribute("aria-busy", "true");
+        Promise.resolve(loadNotifications()).finally(() => {
+            notificationBell.removeAttribute("aria-busy");
+        });
     });
 }
 
 if (dismissAllNotifications) {
     dismissAllNotifications.addEventListener("click", async () => {
-        await apiPost("/api/notifications/dismiss-all");
-        loadNotifications();
+        const finishLoading = setButtonLoading(dismissAllNotifications, "Dismissing...");
+        const result = await apiPost("/api/notifications/dismiss-all");
+        finishLoading();
+        await loadNotifications();
+        showMessage(controlMessage, result.message || "Notifications dismissed.", result.success !== false);
     });
 }
 
@@ -453,9 +491,18 @@ if (document.readyState === "loading") {
 const logoutButton = document.getElementById("logoutButton");
 if (logoutButton) {
     logoutButton.addEventListener("click", async () => {
-        const result = await apiPost("/api/logout", {});
-        if (result.success) {
-            window.location.href = result.redirect || "/login";
+        const finishLoading = setButtonLoading(logoutButton, "Logging out...");
+        try {
+            const result = await apiPost("/api/logout", {});
+            finishLoading();
+            if (result.success) {
+                window.location.href = result.redirect || "/login";
+            } else {
+                showMessage(controlMessage, result.message || "Logout failed.", false);
+            }
+        } catch (error) {
+            finishLoading();
+            showMessage(controlMessage, error.message || "Logout failed.", false);
         }
     });
 }

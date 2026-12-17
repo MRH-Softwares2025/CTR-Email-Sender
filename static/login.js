@@ -58,22 +58,43 @@ function showMessage(text, success = true) {
     loginMessage.className = `message ${success ? "success" : "error"}`;
 }
 
+function setButtonLoading(button, loadingText) {
+    if (!button) return () => {};
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = loadingText;
+    return () => {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = originalText;
+    };
+}
+
 loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const submitButton = loginForm.querySelector('button[type="submit"]');
+    const finishLoading = setButtonLoading(submitButton, "Logging in...");
     
     const formData = new FormData();
     formData.append("gmail_email", document.getElementById("gmailEmail").value);
     formData.append("password", document.getElementById("loginPassword").value);
     
-    const result = await apiPostForm("/api/login", formData);
-    if (result.success) {
-        showMessage(result.message || "Login successful.");
-        // Redirect based on subscription status
-        const redirectUrl = result.redirect || "/subscription";
-        setTimeout(() => {
-            window.location.href = redirectUrl;
-        }, 1000);
-    } else {
-        showMessage(result.message || "Login failed.", false);
+    try {
+        const result = await apiPostForm("/api/login", formData);
+        finishLoading();
+        if (result.success) {
+            showMessage(result.message || "Login successful.");
+            // Redirect based on subscription status
+            const redirectUrl = result.redirect || "/subscription";
+            setTimeout(() => {
+                window.location.href = redirectUrl;
+            }, 1000);
+        } else {
+            showMessage(result.message || "Login failed.", false);
+        }
+    } catch (error) {
+        finishLoading();
+        showMessage(error.message || "Login failed.", false);
     }
 });
