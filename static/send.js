@@ -11,12 +11,20 @@ const sendContinuousButton = document.getElementById("sendContinuousButton");
 const stopButton = document.getElementById("stopButton");
 const controlMessage = document.getElementById("controlMessage");
 const batchCount = document.getElementById("batchCount");
+const credentialUpdateCard = document.getElementById("credentialUpdateCard");
+const credentialUpdateForm = document.getElementById("credentialUpdateForm");
+const credentialAppPassword = document.getElementById("credentialAppPassword");
+const credentialUpdateMessage = document.getElementById("credentialUpdateMessage");
 const emailsSentToday = document.getElementById("emailsSentToday");
 const emailsSentTotal = document.getElementById("emailsSentTotal");
 const failedEmails = document.getElementById("failedEmails");
 const dailyLimit = document.getElementById("dailyLimit");
 
 let subscriptionAllowsSending = false;
+let credentialsUpdateRequired = false;
+let sendStatusPollTimer = null;
+let sendStatusSawActive = false;
+let sendStatusInactivePolls = 0;
 
 // Notification elements
 const notificationBell = document.getElementById("notificationBell");
@@ -76,7 +84,7 @@ function setActionState(enabled) {
 }
 
 function syncSendActionState() {
-    setActionState(subscriptionAllowsSending);
+    setActionState(subscriptionAllowsSending && !credentialsUpdateRequired);
 }
 
 function showMessage(container, text, success = true) {
@@ -146,6 +154,69 @@ function updateStatsUI(data) {
     emailsSentTotal.textContent = data.emails_sent_total || 0;
     failedEmails.textContent = data.failed_emails || 0;
     dailyLimit.textContent = data.daily_limit || 0;
+    if (data.credentials_prompt_required) {
+        showCredentialUpdatePrompt();
+    }
+    if (data.is_sending) {
+        startSendStatusPolling();
+    }
+}
+
+function showCredentialUpdatePrompt() {
+    credentialsUpdateRequired = true;
+    credentialUpdateCard.style.display = "block";
+    syncSendActionState();
+}
+
+function stopSendStatusPolling() {
+    if (sendStatusPollTimer !== null) {
+        window.clearInterval(sendStatusPollTimer);
+        sendStatusPollTimer = null;
+    }
+}
+
+function startSendStatusPolling() {
+    if (sendStatusPollTimer !== null) return;
+    sendStatusSawActive = false;
+    sendStatusInactivePolls = 0;
+    sendStatusPollTimer = window.setInterval(async () => {
+        try {
+            const stats = await apiGet("/api/stats");
+            if (stats.success === false) {
+                throw new Error(stats.message || "Could not check the send status.");
+            }
+            updateStatsUI(stats);
+            if (stats.is_sending) {
+                sendStatusSawActive = true;
+                sendStatusInactivePolls = 0;
+            } else {
+                sendStatusInactivePolls += 1;
+                if (
+                    stats.credentials_prompt_required ||
+                    sendStatusSawActive ||
+                    sendStatusInactivePolls >= 3
+                ) {
+                    stopSendStatusPolling();
+                }
+            }
+        } catch (error) {
+            console.error("Could not check the send status:", error);
+            stopSendStatusPolling();
+            showMessage(controlMessage, error.message || "Could not check the send status.", false);
+        }
+    }, 2500);
+}
+
+function buildConfigPayload(appPassword = "") {
+    return {
+        gmail_email: document.getElementById("gmailEmail").value,
+        app_password: appPassword,
+        email_subject: document.getElementById("emailSubject").value,
+        email_body: document.getElementById("emailBody").value,
+        start_hour: parseInt(document.getElementById("startHour").value, 10),
+        end_hour: parseInt(document.getElementById("endHour").value, 10),
+        time_variation_seconds: parseFloat(document.getElementById("timeVariation").value),
+    };
 }
 
 async function loadPageState() {
@@ -168,18 +239,34 @@ async function loadPageState() {
 
 settingsForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const payload = {
-        gmail_email: document.getElementById("gmailEmail").value,
-        email_subject: document.getElementById("emailSubject").value,
-        email_body: document.getElementById("emailBody").value,
-        start_hour: parseInt(document.getElementById("startHour").value, 10),
-        end_hour: parseInt(document.getElementById("endHour").value, 10),
-        time_variation_seconds: parseFloat(document.getElementById("timeVariation").value),
-    };
+    const payload = buildConfigPayload();
     const result = await apiPost("/api/config", payload);
     showMessage(configMessage, result.message || "Settings saved.", result.success !== false);
     if (result.success) {
         await loadPageState();
+    }
+});
+
+credentialUpdateForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const appPassword = credentialAppPassword.value;
+    try {
+        const result = await apiPost("/api/config", buildConfigPayload(appPassword));
+        showMessage(
+            credentialUpdateMessage,
+            result.message || "Could not verify the Gmail app password.",
+            result.success !== false,
+        );
+        if (result.success) {
+            credentialsUpdateRequired = false;
+            credentialUpdateCard.style.display = "none";
+            credentialAppPassword.value = "";
+            syncSendActionState();
+            await loadPageState();
+            showMessage(controlMessage, "Gmail credentials verified and saved. You can try sending again.");
+        }
+    } catch (error) {
+        showMessage(credentialUpdateMessage, error.message || "Could not save Gmail credentials.", false);
     }
 });
 
@@ -202,6 +289,7 @@ sendBatchButton.addEventListener("click", async () => {
     try {
         const result = await apiPost("/api/send/batch", { count });
         showMessage(controlMessage, result.message || "Batch started.", result.success !== false);
+        if (result.success !== false) startSendStatusPolling();
         await loadPageState();
     } catch (error) {
         showMessage(controlMessage, error.message || "The batch send request failed.", false);

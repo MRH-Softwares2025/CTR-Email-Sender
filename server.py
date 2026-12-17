@@ -153,6 +153,8 @@ _reset_tokens: dict = {}
 bot = None
 bot_thread = None
 bot_lock = threading.Lock()
+_user_bots = {}
+_user_bots_lock = threading.Lock()
 
 
 class SubscriptionPayRequest(BaseModel):
@@ -444,9 +446,13 @@ def get_bot_instance():
 
 def get_user_bot_instance(user_email: str):
     global bot
-    config = load_user_bot_config(user_email)
-    bot = EmailAutomationBot(config)
-    return bot
+    with _user_bots_lock:
+        user_bot = _user_bots.get(user_email)
+        if user_bot is None:
+            user_bot = EmailAutomationBot(load_user_bot_config(user_email))
+            _user_bots[user_email] = user_bot
+        bot = user_bot
+        return user_bot
 
 
 def has_saved_settings():
@@ -474,6 +480,8 @@ async def api_reset():
     global bot
     clear_settings()
     bot = None
+    with _user_bots_lock:
+        _user_bots.clear()
     add_log("Configuration reset")
     return {"success": True, "message": "Settings reset. Please log in again."}
 
@@ -853,6 +861,8 @@ async def api_post_config(request: Request, payload: ConfigRequest):
     save_settings(config_data)
     global bot
     bot = new_bot
+    with _user_bots_lock:
+        _user_bots[user_email] = new_bot
     add_log("Configuration saved and SMTP credentials verified")
     
     # Check if user has active subscription
@@ -865,68 +875,65 @@ async def api_post_config(request: Request, payload: ConfigRequest):
     }
 
 
+def verify_gmail_app_password(gmail_email: str, app_password: str):
+    verifier = EmailAutomationBot(
+        EmailAutomationConfig(gmail_email=gmail_email, app_password=app_password)
+    )
+    return verifier.verify_credentials()
+
+
 @app.post("/api/login")
 async def api_login(request: Request, gmail_email: str = Form(...), password: str = Form(...)):
-    """Handle user login and store the Gmail app password once for future use."""
+    """Authenticate the account by verifying its Gmail app password with Gmail."""
     gmail_email = (gmail_email or "").strip().lower()
     if not gmail_email:
         return JSONResponse(status_code=400, content={"success": False, "message": "Gmail address is required"})
 
-    app_password = (password or "").strip()
+    app_password = "".join((password or "").split())
     if not app_password:
         return JSONResponse(status_code=400, content={"success": False, "message": "Gmail app password is required"})
 
-    # Truncate the app password to 72 bytes for bcrypt compatibility.
-    app_password = app_password[:72]
+    verification = verify_gmail_app_password(gmail_email, app_password)
+    if not verification.get("success"):
+        return JSONResponse(
+            status_code=401,
+            content={
+                "success": False,
+                "message": verification.get("message") or "Gmail rejected these credentials.",
+            },
+        )
+
+    user = get_user(gmail_email)
+    app_password_hash = pwd_context.hash(app_password)
+    if user:
+        if not update_user_password(gmail_email, app_password_hash):
+            return JSONResponse(
+                status_code=500,
+                content={"success": False, "message": "Could not update the verified account credentials."},
+            )
+    elif not create_user(gmail_email, app_password_hash):
+        user = get_user(gmail_email)
+        if not user or not update_user_password(gmail_email, app_password_hash):
+            return JSONResponse(
+                status_code=500,
+                content={"success": False, "message": "Could not create the account. Please try again."},
+            )
 
     settings = get_settings() or {}
-    existing_app_password = str(settings.get("app_password") or "").strip()
+    save_settings({
+        **settings,
+        "gmail_email": gmail_email,
+        "app_password": app_password,
+        "email_subject": settings.get("email_subject") or os.getenv("EMAIL_SUBJECT", "Automated Email"),
+        "email_body": settings.get("email_body") or os.getenv("EMAIL_BODY", "This is an automated email."),
+        "start_hour": settings.get("start_hour") if settings.get("start_hour") is not None else int(os.getenv("START_HOUR", "9")),
+        "end_hour": settings.get("end_hour") if settings.get("end_hour") is not None else int(os.getenv("END_HOUR", "17")),
+        "emails_per_hour": settings.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "2000")),
+        "time_variation_seconds": settings.get("time_variation_seconds") or float(os.getenv("TIME_VARIATION_SECONDS", "300")),
+    })
+    with _user_bots_lock:
+        _user_bots.pop(gmail_email, None)
 
-    if not existing_app_password:
-        save_settings({
-            **settings,
-            "gmail_email": gmail_email,
-            "app_password": app_password,
-            "email_subject": settings.get("email_subject") or os.getenv("EMAIL_SUBJECT", "Automated Email"),
-            "email_body": settings.get("email_body") or os.getenv("EMAIL_BODY", "This is an automated email."),
-            "start_hour": settings.get("start_hour") or int(os.getenv("START_HOUR", "9")),
-            "end_hour": settings.get("end_hour") or int(os.getenv("END_HOUR", "17")),
-            "emails_per_hour": settings.get("emails_per_hour") or int(os.getenv("EMAILS_PER_HOUR", "2000")),
-            "time_variation_seconds": settings.get("time_variation_seconds") or float(os.getenv("TIME_VARIATION_SECONDS", "300")),
-        })
-
-    # Keep the app's own login password separate from the Gmail app password.
-    login_password = app_password
-    
-    # Check if user exists
-    user = get_user(gmail_email)
-    
-    if not user:
-        # Create new user if doesn't exist (first-time login)
-        password_hash = pwd_context.hash(login_password)
-        if not create_user(gmail_email, password_hash):
-            return JSONResponse(status_code=400, content={"success": False, "message": "Failed to create user"})
-        user = get_user(gmail_email)
-
-    if not user or not user.get("password_hash"):
-        # Self-heal legacy users missing password hashes by setting current password.
-        repaired_hash = pwd_context.hash(login_password)
-        if not update_user_password(gmail_email, repaired_hash):
-            return JSONResponse(status_code=400, content={"success": False, "message": "Account setup failed. Try again."})
-        user = get_user(gmail_email)
-
-    if not user or not user.get("password_hash"):
-        return JSONResponse(status_code=401, content={"success": False, "message": "Invalid credentials"})
-    
-    # Verify the short app login password.
-    try:
-        password_ok = pwd_context.verify(login_password, user["password_hash"])
-    except Exception:
-        return JSONResponse(status_code=401, content={"success": False, "message": "Invalid credentials"})
-
-    if not password_ok:
-        return JSONResponse(status_code=401, content={"success": False, "message": "Invalid credentials"})
-    
     # Set session
     request.session["user_email"] = gmail_email
     add_log(f"User logged in: {gmail_email}")
@@ -1115,8 +1122,8 @@ async def api_send_batch(request: Request, payload: BatchRequest):
         bot = get_user_bot_instance(user_email)
 
         def batch_target():
-            bot.send_batch(payload.count)
-            add_log(f"Batch send completed ({payload.count})")
+            result = bot.send_batch(payload.count)
+            add_log(result.get("message", f"Batch send completed ({payload.count})"))
 
         create_bot_thread(batch_target)
         return {"success": True, "message": "Batch send started.", "requested": payload.count}
@@ -1141,8 +1148,8 @@ async def api_send_continuous(request: Request):
         bot = get_user_bot_instance(user_email)
 
         def continuous_target():
-            bot.run_continuous()
-            add_log("Continuous send completed")
+            result = bot.run_continuous()
+            add_log(result.get("message", "Continuous send completed"))
 
         create_bot_thread(continuous_target)
         return {"success": True, "message": "Continuous mode started."}

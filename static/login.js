@@ -5,7 +5,7 @@ const passwordToggleButton = document.getElementById("passwordToggleButton");
 async function apiPostForm(path, formData) {
     try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        const timeoutId = setTimeout(() => controller.abort(), 45000);
         const response = await fetch(path, {
             method: "POST",
             body: formData,

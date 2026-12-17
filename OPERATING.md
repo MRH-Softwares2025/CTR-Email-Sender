@@ -92,7 +92,7 @@ http://localhost:8001/
 
 ### Settings
 
-- Enter your Gmail address and app password.
+- Enter your Gmail address and app password. Login verifies the app password with Gmail before creating the account or updating its saved credentials.
 - Set email subject, body, start/end hours, emails per hour, and time variation.
 - Click `Save Settings`.
 
@@ -108,6 +108,7 @@ http://localhost:8001/
 - The subscription card shows whether the subscription is active and how many days remain.
 - The statistics card shows daily and total send counts and failures.
 - The activity log shows recent app events.
+- After three consecutive send failures, sending stops and the page asks you to verify a Gmail app password before trying again. Fix any reported send error as well; the prompt can follow non-authentication failures too.
 
 ## 6. Common troubleshooting
 

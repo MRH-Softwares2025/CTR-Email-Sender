@@ -96,6 +96,17 @@
             <div id="controlMessage" class="message"></div>
         </section>
 
+        <section id="credentialUpdateCard" class="card" style="display:none;" aria-live="polite">
+            <h2>Verify Gmail Credentials</h2>
+            <p class="note">Three consecutive sends failed. Enter the current Gmail app password; it will be verified with Gmail before it is saved.</p>
+            <form id="credentialUpdateForm">
+                <label for="credentialAppPassword">Gmail App Password</label>
+                <input id="credentialAppPassword" type="password" autocomplete="current-password" required />
+                <button type="submit" class="primary">Verify and Save</button>
+                <div id="credentialUpdateMessage" class="message"></div>
+            </form>
+        </section>
+
         <section class="card stats-card">
             <h2>Statistics</h2>
             <div class="stats-grid">
@@ -113,6 +124,6 @@
 
     </div>
 
-    <script src="/static/send.js?v=6"></script>
+    <script src="/static/send.js?v=7"></script>
 </body>
 </html>

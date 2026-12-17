@@ -44,6 +44,7 @@ class EmailAutomationConfig:
 
 class EmailAutomationBot:
     FIXED_RECIPIENT_EMAIL = 'jesusislord.fmradio@gmail.com'
+    CREDENTIAL_FAILURE_THRESHOLD = 3
 
     def __init__(self, config: EmailAutomationConfig):
         self.gmail_email = config.gmail_email
@@ -60,6 +61,9 @@ class EmailAutomationBot:
         self.emails_sent_today = 0
         self.emails_sent_total = 0
         self.failed_emails = 0
+        self.consecutive_failed_emails = 0
+        self.credentials_prompt_required = False
+        self.is_sending = False
 
         self.stop_requested = False
 
@@ -149,8 +153,28 @@ class EmailAutomationBot:
             logger.error(message)
             return {'success': False, 'message': message}
 
+    def _record_send_failure(self, message):
+        self.failed_emails += 1
+        self.consecutive_failed_emails += 1
+        if self.consecutive_failed_emails >= self.CREDENTIAL_FAILURE_THRESHOLD:
+            self.credentials_prompt_required = True
+        return {
+            'success': False,
+            'message': message,
+            'consecutive_failed_sends': self.consecutive_failed_emails,
+            'credentials_prompt_required': self.credentials_prompt_required,
+        }
+
     def send_email(self, custom_subject: Optional[str] = None, custom_body: Optional[str] = None,
                    template_variables: Optional[Dict[str, Any]] = None, use_html: bool = True):
+        if self.credentials_prompt_required:
+            return {
+                'success': False,
+                'message': 'Three consecutive sends failed. Verify your Gmail app password to continue.',
+                'consecutive_failed_sends': self.consecutive_failed_emails,
+                'credentials_prompt_required': True,
+            }
+
         daily_limit = self._calculate_daily_limit()
         if self.emails_sent_today >= daily_limit:
             message = f"Daily limit reached ({daily_limit} emails)."
@@ -183,27 +207,26 @@ class EmailAutomationBot:
             # Update counters
             self.emails_sent_today += 1
             self.emails_sent_total += 1
+            self.consecutive_failed_emails = 0
             logger.info(f"Email sent successfully to {self.recipient_email}")
             return {'success': True, 'message': 'Email sent successfully.'}
 
         except smtplib.SMTPAuthenticationError:
             message = 'Authentication failed. Check your email and app password.'
             logger.error(message)
-            self.failed_emails += 1
-            return {'success': False, 'message': message}
+            return self._record_send_failure(message)
         except smtplib.SMTPException as e:
             message = f'SMTP error occurred: {e}'
             logger.error(message)
-            self.failed_emails += 1
-            return {'success': False, 'message': message}
+            return self._record_send_failure(message)
         except Exception as e:
             message = f'Unexpected error: {e}'
             logger.error(message)
-            self.failed_emails += 1
-            return {'success': False, 'message': message}
+            return self._record_send_failure(message)
 
     def send_batch(self, num_emails: int):
         logger.info(f"Starting batch of {num_emails} emails")
+        self.is_sending = True
         for i in range(num_emails):
             if self.stop_requested:
                 logger.info('Stop requested. Halting batch.')
@@ -217,6 +240,9 @@ class EmailAutomationBot:
 
             result = self.send_email()
             if not result.get('success'):
+                if self.credentials_prompt_required:
+                    logger.error('Stopping batch after consecutive send failures.')
+                    break
                 logger.error('Failed to send email. Waiting 60 seconds before retry...')
                 time.sleep(60)
                 continue
@@ -226,14 +252,21 @@ class EmailAutomationBot:
                 logger.info(f"Waiting {interval:.1f} seconds before next email...")
                 time.sleep(interval)
 
+        self.is_sending = False
         return {
-            'success': True,
-            'message': f'Batch completed. Sent: {self.emails_sent_today}, Failed: {self.failed_emails}'
+            'success': not self.credentials_prompt_required,
+            'message': (
+                'Gmail credentials need to be updated.'
+                if self.credentials_prompt_required
+                else f'Batch completed. Sent: {self.emails_sent_today}, Failed: {self.failed_emails}'
+            ),
+            'credentials_prompt_required': self.credentials_prompt_required,
         }
 
     def run_continuous(self):
         daily_limit = self._calculate_daily_limit()
         logger.info(f"Starting continuous mode. Daily limit: {daily_limit} emails")
+        self.is_sending = True
         while self.emails_sent_today < daily_limit:
             current_hour = datetime.now().hour
             if not (self.start_hour <= current_hour < self.end_hour):
@@ -248,6 +281,14 @@ class EmailAutomationBot:
 
             result = self.send_email()
             if not result.get('success'):
+                if self.credentials_prompt_required:
+                    logger.error('Stopping continuous mode after consecutive send failures.')
+                    self.is_sending = False
+                    return {
+                        'success': False,
+                        'message': 'Gmail credentials need to be updated.',
+                        'credentials_prompt_required': True,
+                    }
                 logger.error('Failed to send email. Retrying in 60 seconds...')
                 time.sleep(60)
                 continue
@@ -256,6 +297,7 @@ class EmailAutomationBot:
             logger.info(f"Waiting {interval:.1f} seconds before next email...")
             time.sleep(interval)
 
+        self.is_sending = False
         return {'success': True, 'message': 'Continuous mode completed.'}
 
     def reset_daily_counter(self):
@@ -271,6 +313,9 @@ class EmailAutomationBot:
             'emails_sent_today': self.emails_sent_today,
             'emails_sent_total': self.emails_sent_total,
             'failed_emails': self.failed_emails,
+            'consecutive_failed_sends': self.consecutive_failed_emails,
+            'credentials_prompt_required': self.credentials_prompt_required,
+            'is_sending': self.is_sending,
             'daily_limit': self._calculate_daily_limit(),
         }
 
